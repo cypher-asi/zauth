@@ -37,7 +37,7 @@ async function context(){
 }
 async function signUp(ctx,mode){
   const page=await ctx.newPage();page.setDefaultTimeout(20000);
-  await page.goto(issuer);await page.locator('[value="'+mode+'"]').check();await page.getByRole('button',{name:'Create account'}).click();
+  await page.goto(issuer);await page.locator('#signup input[value="'+mode+'"]').check();await page.getByRole('button',{name:'Create account'}).click();
   await page.locator('#kitpass').fill(kitPass);
   const download=page.waitForEvent('download');await page.locator('#download').click();
   const file=await (await download).path();assert.ok(file);

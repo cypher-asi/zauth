@@ -4,7 +4,7 @@ A cryptographic identity and authentication service with client-controlled roots
 
 ## Standalone ZERO Auth services
 
-The new Rust services live in [services/](services/). Build them with `cargo build --locked --manifest-path services/Cargo.toml --workspace`. The legacy workspace below includes elliptic-curve cryptography. Only the new workspace is in scope for the curve-free build. See the [service architecture, migration plan and launch gates](services/PLAN.md).
+The new Rust services live in [services/](services/). Build them with `cargo build --locked --manifest-path services/Cargo.toml --workspace`. The legacy workspace below includes elliptic-curve cryptography. Only the new workspace is in scope for the curve-free build. See the [architecture and migration plan](services/PLAN.md) and [deployment guide](services/OPERATIONS.md).
 
 ## Table of Contents
 

@@ -12,7 +12,7 @@ umask 077
 "$tls" req -new -newkey ML-DSA-87 -nodes -subj /CN=auth.example.test -keyout "$work/server.key" -out "$work/server.csr"
 printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'subjectAltName=DNS:auth.example.test' 'extendedKeyUsage=serverAuth' 'keyUsage=critical,digitalSignature' >"$work/ext"
 "$tls" x509 -req -in "$work/server.csr" -CA "$work/ca.pem" -CAkey "$work/ca.key" -days 1 -extfile "$work/ext" -out "$work/server.pem"
-python3 ingress/render.py --hostname auth.example.test --port 19443 --certificate "$work/server.pem" --key "$work/server.key" --runtime "$work" --auth-socket "$work/auth.sock" --vault-socket "$work/vault.sock" --web-root "$PWD/web" > "$work/nginx.conf"
+python3 ingress/render.py --trust "$work/ca.pem" --openssl "$tls" --hostname auth.example.test --port 19443 --certificate "$work/server.pem" --key "$work/server.key" --runtime "$work" --auth-socket "$work/auth.sock" --vault-socket "$work/vault.sock" --web-root "$PWD/web" > "$work/nginx.conf"
 "$gateway" -p "$work" -c "$work/nginx.conf"
 args=(-connect 127.0.0.1:19443 -servername auth.example.test -verify_hostname auth.example.test -verify_return_error -CAfile "$work/ca.pem")
 printf 'GET / HTTP/1.0\r\nHost: auth.example.test\r\n\r\n' | "$tls" s_client "${args[@]}" -tls1_3 -groups MLKEM1024 -sigalgs mldsa87 -quiet -ign_eof >"$work/answer" 2>"$work/verify" || { cat "$work/verify"; exit 1; }
