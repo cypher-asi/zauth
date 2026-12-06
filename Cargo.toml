@@ -1,4 +1,5 @@
 [workspace]
+exclude = ["services"]
 members = [
     "crates/zid-crypto",
     "crates/zid-storage",
