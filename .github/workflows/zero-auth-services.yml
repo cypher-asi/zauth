@@ -19,3 +19,22 @@ jobs:
       - run: rustup update stable && rustup default stable && rustup component add clippy rustfmt
       - run: services/check.sh
       - run: services/tests/postgres.sh
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable && rustup target add wasm32-unknown-unknown
+      - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
+      - run: services/browser/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zero-auth-browser
+          path: services/web/
+  strict-ingress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: services/ingress/build.sh "$RUNNER_TEMP/pq" > "$RUNNER_TEMP/build.log" || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
+      - run: TEST_PQ_OPENSSL="$RUNNER_TEMP/pq/tls/bin/openssl" TEST_PQ_NGINX="$RUNNER_TEMP/pq/gateway/sbin/nginx" services/ingress/test.sh

@@ -1,0 +1,108 @@
+import init,{Device,VaultEnrollment,backup_payload,open_backup} from './dist/zero_auth_browser.js';
+import {random,hex,bytes,save,load,lockKit,unlockKit} from './storage.js';
+
+const el=id=>document.getElementById(id), show=(id,v)=>{el(id).hidden=!v;};
+let local,session,config,mailChallenge,request,working=false;
+const auth=location.origin, vault='/vault';
+function status(text){el('status').textContent=text;}
+async function api(path,body,token,method){
+  const response=await fetch(path,{method:method||(body===undefined?'GET':'POST'),credentials:'omit',redirect:'error',cache:'no-store',headers:{...(body!==undefined&&{'Content-Type':'application/json'}),...(token&&{Authorization:'Bearer '+token})},body:body===undefined?undefined:typeof body==='string'?body:JSON.stringify(body)});
+  if(!response.ok)throw Error('Request failed ('+response.status+'). Check the details and try again.');
+  return response.status===204?null:response.json();
+}
+function run(fn){return async event=>{event?.preventDefault();if(working)return;working=true;
+  try{await fn();}catch(e){status(e.message||'Unable to complete the request.');}finally{working=false;}};}
+async function challenge(base,audience,action){const c=await api(base+'/v1/challenges/'+action,{});
+  if(c.audience!==audience||c.purpose!==action)throw Error('Issuer mismatch');return c.challenge;}
+const device=p=>new Device(bytes(p.deviceSeed),p.identity,p.device);
+async function login(){const d=device(local);try{const n=await challenge('',auth,'login');session=(await api('/v1/login',d.login(auth,n,local.account))).access_token;}finally{d.free();}}
+async function render(){
+  show('signup',!local);show('kit',!!local?.pending&&!!local.account&&local.uploaded);
+  show('signin',!!local&&!session&&!local.pending);show('signed',!!session&&!local.pending);
+  show('restore',!local?.pending&&!session);show('consent',!!request);
+  if(local&&!local.pending)el('account').textContent=local.account;
+  if(session&&!local.pending){await listLinks();status(request?'Review the application before continuing.':'Signed in on this device.');}
+  else if(local?.pending&&local.uploaded){status('Your account is ready. Save your recovery kit to finish.');}
+  else if(local&&!local.pending){status('This device has a ZERO identity.');}
+  else if(!local){status('Create your identity on this device or recover an existing account.');}
+}
+async function completeSignup(){
+  const p=local,d=device(p);
+  try{
+    if(!p.account){
+      const n=await challenge('',auth,'enroll');
+      p.account=(await api('/v1/accounts',d.enroll(bytes(p.root),auth,n,p.mode))).account_id;await save(p);
+    }
+    await login();
+    if(!p.uploaded&&p.mode!=='self_custody'){
+      const grant=await api('/v1/custody-grant',{},session);
+      if(grant.vault_audience!==config.vault_audience)throw Error('Unexpected vault');
+      const n=await challenge(vault,config.vault_audience,'vault-enroll');
+      const v=new VaultEnrollment(bytes(p.root),p.identity,bytes(p.guardian));
+      try{const data=bytes(p.mode==='managed_recovery'?p.root:p.blob);
+        await api(vault+'/v1/entries',v.request(config.vault_audience,n,p.account,p.mode,data,grant.grant));
+      }finally{v.free();}
+    }
+    p.uploaded=true;await save(p);await render();
+  }finally{d.free();}
+}
+el('signup').onsubmit=run(async()=>{
+  const mode=new FormData(el('signup')).get('mode');
+  local={identity:crypto.randomUUID(),device:crypto.randomUUID(),deviceSeed:hex(random(32)),root:hex(random(32)),mode,pending:true};
+  if(mode!=='self_custody')local.guardian=hex(random(32));
+  if(mode==='encrypted_backup'){local.backupKey=hex(random(32));local.blob=hex(backup_payload(bytes(local.root),local.identity,bytes(local.backupKey)));}
+  await save(local);status('Creating your account…');await completeSignup();
+});
+el('download').onclick=run(async()=>{
+  const p=local;const kit={issuer:auth,identity:p.identity,account:p.account,mode:p.mode,...(p.mode==='self_custody'?{root:p.root}:{guardian:p.guardian}),...(p.backupKey&&{backupKey:p.backupKey})};
+  const blob=new Blob([await lockKit(el('kitpass').value,kit)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.download='zero-recovery-'+p.account+'.json';a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);el('finish').disabled=false;
+});
+el('finish').onclick=run(async()=>{
+  const {account,identity,device,deviceSeed,mode}=local;local={account,identity,device,deviceSeed,mode};
+  await save(local);el('kitpass').value='';await render();
+});
+el('signin').onclick=run(async()=>{await login();await render();});
+el('logout').onclick=run(async()=>{await api('/v1/logout',{},session);session=null;await render();});
+function uuidFrom(bytes){const s=hex(bytes);return [s.slice(0,8),s.slice(8,12),s.slice(12,16),s.slice(16,20),s.slice(20)].join('-');}
+el('restoreform').onsubmit=run(async()=>{
+  const file=el('file').files[0];if(!file||file.size>32768)throw Error('Select a valid recovery kit.');
+  const k=await unlockKit(el('pass').value,await file.text());
+  if(k.issuer!==auth||!['self_custody','managed_recovery','encrypted_backup'].includes(k.mode))throw Error('This kit belongs to a different issuer or format.');
+  const previous=await load();if(previous&&previous.account!==k.account)throw Error('Use a separate browser profile for a different account.');
+  const p={account:k.account,identity:k.identity,device:crypto.randomUUID(),deviceSeed:hex(random(32)),mode:k.mode};
+  const d=device(p);let root;
+  try{
+    if(k.mode==='self_custody')root=bytes(k.root);
+    else{const n=await challenge(vault,config.vault_audience,'vault-recover');
+      const response=await api(vault+'/v1/recover',d.recovery_request(bytes(k.guardian),config.vault_audience,n,k.account));
+      let data=d.open_delivery(config.vault_audience,n,k.account,JSON.stringify(response));
+      if(k.mode==='encrypted_backup')data=open_backup(data,bytes(k.backupKey));
+      if(data.length!==48||uuidFrom(data.slice(0,16))!==p.identity)throw Error('Recovery identity mismatch');
+      root=data.slice(16);data.fill(0);}
+    const n=await challenge('',auth,'replace-device');
+    await api('/v1/devices/replace',d.replace(root,auth,n,p.account));await save(p);local=p;
+    el('pass').value='';await login();await render();
+  }finally{root?.fill(0);d.free();}
+});
+async function listLinks(){
+  const links=await api('/v1/me/identifiers',undefined,session);
+  el('links').replaceChildren(...links.map(x=>{const li=document.createElement('li');li.textContent=x.subject+' · '+(x.verified?'verified':'unverified');return li;}));
+}
+el('mail').onsubmit=run(async()=>{mailChallenge=(await api('/v1/me/email/start',{email:el('email').value},session)).id;show('verify',true);status('Enter the code sent to your email.');});
+el('verify').onsubmit=run(async()=>{await api('/v1/me/email/complete',{id:mailChallenge,code:el('otp').value},session);show('verify',false);await listLinks();status('Email verified.');});
+el('migration').onsubmit=run(async()=>{await api('/v1/me/migration-consent',{legacy_id:el('legacy').value},session);status('Consent recorded. Your existing zOS account must also be verified.');});
+el('register').onsubmit=run(async()=>{const c=await api('/v1/me/clients',{name:el('appname').value,redirect_uri:el('redirect').value},session);el('registered').textContent='Client ID '+c.client_id;});
+async function decide(approve){const {redirect}=await api('/oauth/decision',{request,approve},session);location.assign(redirect);}
+el('approve').onclick=run(()=>decide(true));el('deny').onclick=run(()=>decide(false));
+await run(async()=>{
+  await init();
+  config=await api('/v1/config');if(config.issuer!==auth)throw Error('Issuer does not match this origin.');
+  if(location.pathname==='/oauth/authorize'){
+    const q=new URLSearchParams(location.search);
+    const preview=await api('/oauth/request?'+q.toString());request=Object.fromEntries(q);
+    el('client').textContent=preview.name+' requests your account ID. Callback: '+preview.redirect_uri;
+  }
+  local=await load();
+  if(local?.pending)await completeSignup();else await render();
+})();

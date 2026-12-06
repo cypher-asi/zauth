@@ -147,7 +147,10 @@ async fn enroll(State(v): State<Vault>, Json(e): Json<Entry>) -> Api<StatusCode>
     );
     verify_root(&owner_key, "vault-enroll", &msg, &e.signature)?;
     let (wrap_nonce, stored) = stored_payload(&v, &e, &root, &recovery, &data)?;
-    tx.execute("INSERT INTO vault_entries(account_id,root_key,recovery_key,mode,payload,wrap_nonce) VALUES ($1,$2,$3,$4,$5,$6)",&[&e.account_id,&root,&recovery,&e.custody.label(),&stored,&wrap_nonce]).await?;
+    let inserted=tx.execute("INSERT INTO vault_entries(account_id,root_key,recovery_key,mode,payload,wrap_nonce) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT(account_id) DO NOTHING",&[&e.account_id,&root,&recovery,&e.custody.label(),&stored,&wrap_nonce]).await?;
+    if inserted == 0 {
+        tx.query_opt("SELECT account_id FROM vault_entries WHERE account_id=$1 AND root_key=$2 AND recovery_key=$3 AND mode=$4 AND (mode='managed_recovery' OR payload=$5)",&[&e.account_id,&root,&recovery,&e.custody.label(),&stored]).await?.ok_or(Failure::Conflict)?;
+    }
     tx.commit().await?;
     Ok(StatusCode::CREATED)
 }
@@ -208,7 +211,7 @@ async fn main() -> Result<(), StartupError> {
             pool: common::pool(
                 "ZERO_VAULT_DATABASE_URL",
                 "vault",
-                include_str!("../migrations/0001.sql"),
+                &[include_str!("../migrations/0001.sql")],
             )
             .await?,
             audience: env_value("ZERO_VAULT_AUDIENCE")?,

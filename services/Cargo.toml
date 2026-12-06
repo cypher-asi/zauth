@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["common", "authd", "vaultd"]
+members = ["common", "authd", "vaultd", "browser"]
 
 [workspace.package]
 edition = "2024"
@@ -9,8 +9,8 @@ version = "0.1.0"
 publish = false
 
 [workspace.dependencies]
-axum = { version = "0.8", default-features = false, features = ["tokio", "http1", "json"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal"] }
+axum = { version = "0.8", default-features = false, features = ["tokio", "http1", "json", "form","query"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal", "io-util","process","time"] }
 deadpool-postgres = { version = "0.14", default-features = false, features = ["rt_tokio_1"] }
 tokio-postgres = { version = "0.7", default-features = false, features = ["runtime", "with-uuid-1"] }
 serde = { version = "1", features = ["derive"] }

@@ -1,4 +1,6 @@
+mod email;
 mod identifiers;
+mod oauth;
 mod replacement;
 use axum::{
     Json, Router,
@@ -23,6 +25,8 @@ use zid::{
 struct Auth {
     service: Service,
     signer: Arc<IdentitySigningKey>,
+    oidc: Arc<oauth::IssuerKey>,
+    mailer: Option<Arc<email::Mailer>>,
     vault_audience: String,
 }
 
@@ -103,17 +107,23 @@ async fn enroll(
     let tx = db.transaction().await?;
     consume(&tx, &n, "enroll").await?;
     let d = verify_enrollment(&a.service.audience, &e, &n)?;
-    let account_id = Uuid::new_v4();
-    tx.execute(
-        "INSERT INTO accounts(id,identity_id,root_key,custody) VALUES ($1,$2,$3,$4)",
-        &[&account_id, &d.identity_id, &d.root, &e.custody.label()],
+    let proposed_id = Uuid::new_v4();
+    let inserted=tx.execute(
+        "INSERT INTO accounts(id,identity_id,root_key,custody) VALUES ($1,$2,$3,$4) ON CONFLICT(root_key) DO NOTHING",
+        &[&proposed_id, &d.identity_id, &d.root, &e.custody.label()],
     )
     .await?;
-    tx.execute(
-        "INSERT INTO devices VALUES($1,$2,$3,$4)",
-        &[&account_id, &d.machine_id, &d.machine, &d.certificate],
-    )
-    .await?;
+    let account_id = if inserted == 1 {
+        tx.execute(
+            "INSERT INTO devices VALUES($1,$2,$3,$4)",
+            &[&proposed_id, &d.machine_id, &d.machine, &d.certificate],
+        )
+        .await?;
+        proposed_id
+    } else {
+        let row=tx.query_opt("SELECT a.id FROM accounts a JOIN devices d ON d.account_id=a.id WHERE a.root_key=$1 AND a.identity_id=$2 AND a.custody=$3 AND d.id=$4 AND d.public_key=$5",&[&d.root,&d.identity_id,&e.custody.label(),&d.machine_id,&d.machine]).await?.ok_or(Failure::Conflict)?;
+        row.get(0)
+    };
     tx.commit().await?;
     Ok((
         StatusCode::CREATED,
@@ -238,6 +248,24 @@ async fn grant(State(a): State<Auth>, h: HeaderMap) -> Api<Json<Value>> {
         json!({"grant":hex::encode(sig.to_bytes()),"identity_id":row.get::<_,Uuid>(2),"custody":choice,"vault_audience":a.vault_audience}),
     ))
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MigrationConsent {
+    legacy_id: Uuid,
+}
+async fn migration_consent(
+    State(a): State<Auth>,
+    h: HeaderMap,
+    Json(c): Json<MigrationConsent>,
+) -> Api<StatusCode> {
+    let (db, account) = session(&a, &h).await?;
+    let legacy = c.legacy_id.to_string();
+    let result=db.execute("INSERT INTO migration_consents(account_id,legacy_id) VALUES($1,$2) ON CONFLICT(account_id) DO UPDATE SET consented_at=now() WHERE migration_consents.legacy_id=EXCLUDED.legacy_id",&[&account,&legacy]).await?;
+    if result == 0 {
+        return Err(Failure::Conflict);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
 #[tokio::main]
 async fn main() -> Result<(), StartupError> {
     let signer =
@@ -246,12 +274,33 @@ async fn main() -> Result<(), StartupError> {
         println!("{}", hex::encode(signer.verifying_key().to_bytes()));
         return Ok(());
     }
+    let oidc_seed = common::read_secret("ZERO_AUTH_OIDC_SEED_FILE")?;
+    if IdentitySigningKey::from_seed(&oidc_seed).verifying_key() == signer.verifying_key() {
+        return Err("custody and OIDC signing keys must be distinct".into());
+    }
+    let mailer = std::env::var_os("ZERO_AUTH_MAILER")
+        .map(|path| -> Result<_, StartupError> {
+            let command = std::path::PathBuf::from(path);
+            if !command.is_absolute() {
+                return Err("mailer command must be absolute".into());
+            }
+            Ok(Arc::new(email::Mailer {
+                command,
+                key: common::read_secret("ZERO_AUTH_EMAIL_KEY_FILE")?,
+            }))
+        })
+        .transpose()?;
     let a = Auth {
+        mailer,
+        oidc: Arc::new(oauth::IssuerKey::from_seed(&oidc_seed)),
         service: Service {
             pool: common::pool(
                 "ZERO_AUTH_DATABASE_URL",
                 "auth",
-                include_str!("../migrations/0001.sql"),
+                &[
+                    include_str!("../migrations/0001.sql"),
+                    include_str!("../migrations/0002.sql"),
+                ],
             )
             .await?,
             audience: env_value("ZERO_AUTH_AUDIENCE")?,
@@ -262,12 +311,21 @@ async fn main() -> Result<(), StartupError> {
     let app = Router::new()
         .route("/v1/challenges/{action}", post(challenge))
         .route("/v1/accounts", post(enroll))
+        .route(
+            "/v1/config",
+            get(|State(a): State<Auth>| async move {
+                Json(json!({"issuer":a.service.audience,"vault_audience":a.vault_audience}))
+            }),
+        )
         .route("/v1/login", post(login))
         .route("/v1/devices/replace", post(replacement::replace))
         .route("/v1/logout", post(logout))
         .route("/v1/me", get(me))
         .route("/v1/custody-grant", post(grant))
+        .route("/v1/me/migration-consent", post(migration_consent))
         .merge(identifiers::routes())
+        .merge(oauth::routes())
+        .merge(email::routes())
         .layer(DefaultBodyLimit::max(80 * 1024))
         .with_state(a);
     common::serve(&common::private_path("ZERO_AUTH_SOCKET")?, app).await

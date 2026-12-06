@@ -1,0 +1,47 @@
+worker_processes auto;
+pid @RUNTIME@/nginx.pid;
+error_log stderr warn;
+events { worker_connections 512; }
+http {
+    access_log off;
+    server_tokens off;
+    client_max_body_size 192k;
+    client_body_buffer_size 200k;
+    client_body_temp_path @RUNTIME@/body;
+    proxy_temp_path @RUNTIME@/proxy;
+    limit_req_zone $binary_remote_addr zone=actions:8m rate=12r/s;
+    limit_req_zone $binary_remote_addr zone=contact:4m rate=2r/m;
+    limit_req_status 429;
+    upstream auth {server unix:@AUTH_SOCKET@;}
+    upstream vault {server unix:@VAULT_SOCKET@;}
+    server {
+        listen @BIND@:@PORT@ ssl default_server;
+        server_name @HOSTNAME@;
+        ssl_protocols TLSv1.3;
+        ssl_conf_command Groups MLKEM1024;
+        ssl_conf_command SignatureAlgorithms mldsa87;
+        ssl_conf_command Ciphersuites TLS_AES_256_GCM_SHA384;
+        ssl_certificate @CERTIFICATE@;
+        ssl_certificate_key @KEY@;
+        ssl_session_tickets off;
+        ssl_session_cache off;
+        ssl_early_data off;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+        add_header Referrer-Policy no-referrer always;
+        add_header X-Content-Type-Options nosniff always;
+        proxy_set_header Host @HOSTNAME@;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-For "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_request_buffering off;
+        proxy_buffering off;
+        types { text/html html; text/css css; application/javascript js; application/wasm wasm; }
+        location = / {root @WEB_ROOT@; try_files /index.html =404;}
+        location = /oauth/authorize {root @WEB_ROOT@; try_files /index.html =404;}
+        location /ui/ {alias @WEB_ROOT@/;}
+        location = /v1/me/email/start {limit_req zone=contact burst=4 nodelay; proxy_pass http://auth;}
+        location /vault/ {limit_req zone=actions burst=30 nodelay; proxy_pass http://vault/;}
+        location / {limit_req zone=actions burst=30 nodelay; proxy_pass http://auth;}
+    }
+}

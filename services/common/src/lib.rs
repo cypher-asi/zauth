@@ -62,7 +62,7 @@ pub fn env_value(name: &str) -> Result<String, StartupError> {
     }
     Ok(value)
 }
-pub async fn pool(name: &str, service: &str, migration: &str) -> Result<Pool, StartupError> {
+pub async fn pool(name: &str, service: &str, migrations: &[&str]) -> Result<Pool, StartupError> {
     let cfg: Config = env_value(name)?.parse()?;
     if cfg.get_hosts().is_empty()
         || cfg
@@ -80,25 +80,32 @@ pub async fn pool(name: &str, service: &str, migration: &str) -> Result<Pool, St
     let tx = db.transaction().await?;
     tx.batch_execute("SELECT pg_advisory_xact_lock(1947047271);
         CREATE TABLE IF NOT EXISTS zero_service_version (singleton BOOLEAN PRIMARY KEY CHECK(singleton), service TEXT NOT NULL, version INTEGER NOT NULL)").await?;
-    if let Some(row) = tx
+    let current = match tx
         .query_opt(
             "SELECT service, version FROM zero_service_version WHERE singleton",
             &[],
         )
         .await?
     {
-        if row.get::<_, String>(0) != service || row.get::<_, i32>(1) != 1 {
-            return Err("database belongs to another service or schema version".into());
+        Some(row) => {
+            let version: i32 = row.get(1);
+            if row.get::<_, String>(0) != service
+                || version < 1
+                || version as usize > migrations.len()
+            {
+                return Err("database belongs to another service or schema version".into());
+            }
+            version as usize
         }
-    } else {
-        tx.batch_execute("CREATE TABLE proof_challenges (nonce BYTEA PRIMARY KEY, purpose TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL);
+        None => {
+            tx.batch_execute("CREATE TABLE proof_challenges (nonce BYTEA PRIMARY KEY, purpose TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL);
             CREATE INDEX ON proof_challenges(expires_at)").await?;
+            0
+        }
+    };
+    for (index, migration) in migrations.iter().enumerate().skip(current) {
         tx.batch_execute(migration).await?;
-        tx.execute(
-            "INSERT INTO zero_service_version VALUES(true,$1,1)",
-            &[&service],
-        )
-        .await?;
+        tx.execute("INSERT INTO zero_service_version VALUES(true,$1,$2) ON CONFLICT(singleton) DO UPDATE SET version=EXCLUDED.version",&[&service,&((index+1) as i32)]).await?;
     }
     tx.commit().await?;
     Ok(pool)
@@ -163,26 +170,8 @@ pub fn nonce(s: &str) -> Api<[u8; 32]> {
 pub fn digest(bytes: &[u8]) -> [u8; 32] {
     Sha256::digest(bytes).into()
 }
-/// Every field (including the protocol tag) has an unsigned big-endian u32 byte length.
-pub fn transcript(audience: &str, purpose: &str, fields: &[&[u8]]) -> Vec<u8> {
-    let mut out = Vec::new();
-    for field in [
-        b"zero-auth/v1".as_slice(),
-        audience.as_bytes(),
-        purpose.as_bytes(),
-    ]
-    .into_iter()
-    .chain(fields.iter().copied())
-    {
-        out.extend_from_slice(
-            &u32::try_from(field.len())
-                .expect("bounded protocol field")
-                .to_be_bytes(),
-        );
-        out.extend_from_slice(field);
-    }
-    out
-}
+mod frame;
+pub use frame::transcript;
 pub fn verify_root(key: &IdentityVerifyingKey, purpose: &str, msg: &[u8], sig: &str) -> Api<()> {
     key.verify(
         &SigningContext::identity(purpose)?,

@@ -30,3 +30,4 @@ Thumbs.db
 
 # Test artifacts
 *.log
+/services/web/dist/
