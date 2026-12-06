@@ -23,7 +23,7 @@ export const hex = a => Array.from(a,x=>x.toString(16).padStart(2,'0')).join('')
 export function bytes(s){if(typeof s!=='string'||!/^([0-9a-f]{2})+$/i.test(s))throw Error('Invalid recovery data');return Uint8Array.from(s.match(/../g),x=>parseInt(x,16));}
 async function crypt(key,iv,value){return new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(value))));}
 async function open(key,iv,data){return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv},key,data)));}
-export async function save(account){const iv=random(12);await write('account',{iv,data:await crypt(await deviceKey(),iv,account)});}
+export async function save(account, create=false){const iv=random(12);await write('account',{iv,data:await crypt(await deviceKey(),iv,account)},create);}
 export async function load(){const row=await read('account');return row?open(await deviceKey(),row.iv,row.data):null;}
 async function kitKey(pass,salt){
   const source=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey']);

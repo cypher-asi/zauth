@@ -17,7 +17,7 @@ async function challenge(base,audience,action){const c=await api(base+'/v1/chall
 const device=p=>new Device(bytes(p.deviceSeed),p.identity,p.device);
 async function login(){const d=device(local);try{const n=await challenge('',auth,'login');session=(await api('/v1/login',d.login(auth,n,local.account))).access_token;}finally{d.free();}}
 async function render(){
-  show('signup',!local);show('kit',!!local?.pending&&!!local.account&&local.uploaded);
+  show('signup',!local);show('resume',!!local?.pending&&!local.uploaded);show('kit',!!local?.pending&&!!local.account&&local.uploaded);
   show('signin',!!local&&!session&&!local.pending);show('signed',!!session&&!local.pending);
   show('restore',!local?.pending&&!session);show('consent',!!request);
   if(local&&!local.pending)el('account').textContent=local.account;
@@ -48,11 +48,13 @@ async function completeSignup(){
 }
 el('signup').onsubmit=run(async()=>{
   const mode=new FormData(el('signup')).get('mode');
-  local={identity:crypto.randomUUID(),device:crypto.randomUUID(),deviceSeed:hex(random(32)),root:hex(random(32)),mode,pending:true};
-  if(mode!=='self_custody')local.guardian=hex(random(32));
-  if(mode==='encrypted_backup'){local.backupKey=hex(random(32));local.blob=hex(backup_payload(bytes(local.root),local.identity,bytes(local.backupKey)));}
-  await save(local);status('Creating your account…');await completeSignup();
+  const p={identity:crypto.randomUUID(),device:crypto.randomUUID(),deviceSeed:hex(random(32)),root:hex(random(32)),mode,pending:true};
+  if(mode!=='self_custody')p.guardian=hex(random(32));
+  if(mode==='encrypted_backup'){p.backupKey=hex(random(32));p.blob=hex(backup_payload(bytes(p.root),p.identity,bytes(p.backupKey)));}
+  try{await save(p,true);}catch(e){if(e.name!=='ConstraintError')throw e;local=await load();await render();return;}
+  local=p;await render();status('Creating your account…');await completeSignup();
 });
+el('resume').onclick=run(async()=>{local=await load();if(local?.pending)await completeSignup();else await render();});
 el('download').onclick=run(async()=>{
   const p=local;const kit={issuer:auth,identity:p.identity,account:p.account,mode:p.mode,...(p.mode==='self_custody'?{root:p.root}:{guardian:p.guardian}),...(p.backupKey&&{backupKey:p.backupKey})};
   const blob=new Blob([await lockKit(el('kitpass').value,kit)],{type:'application/json'});
@@ -146,5 +148,5 @@ await run(async()=>{
   }
   local=await load();
   if(local?.transition){await resumePolicy();return;}
-  if(local?.pending)await completeSignup();else await render();
+  await render();if(local?.pending)await completeSignup();
 })();

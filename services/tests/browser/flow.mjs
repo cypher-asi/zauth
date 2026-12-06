@@ -37,7 +37,12 @@ async function context(){
 }
 async function signUp(ctx,mode){
   const page=await ctx.newPage();page.setDefaultTimeout(20000);
+  if(mode==='self_custody')await page.route('**/v1/accounts',r=>r.fulfill({status:503,body:''}),{times:1});
   await page.goto(issuer);await page.locator('#signup input[value="'+mode+'"]').check();await page.getByRole('button',{name:'Create account'}).click();
+  if(mode==='self_custody'){
+    await page.getByText('Request failed (503). Check the details and try again.').waitFor();
+    await page.getByRole('button',{name:'Resume creating this account'}).click();
+  }
   await page.locator('#kitpass').fill(kitPass);
   const download=page.waitForEvent('download');await page.locator('#download').click();
   const file=await (await download).path();assert.ok(file);
@@ -109,7 +114,7 @@ try {
       const panel=recovery.locator('#policy');await panel.locator('..').locator('summary').click();
       await recovery.locator('#policyfile').setInputFiles(file);await recovery.locator('#policypass').fill(kitPass);
       await recovery.locator('#target').selectOption('delete');await recovery.locator('#confirm').fill(account);
-      await panel.getByRole('button').click();await recovery.getByText('Your account and online vault entry were deleted.').waitFor();
+      await panel.getByRole('button',{name:'Apply account change',exact:true}).click();await recovery.getByText('Your account and online vault entry were deleted.').waitFor();
       await recovery.reload();await recovery.locator('#signup').waitFor();
     }
     await fresh.close();await ctx.close();
