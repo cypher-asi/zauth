@@ -108,6 +108,71 @@ fn bytes(obj: &Value, key: &str) -> Vec<u8> {
     hex::decode(obj[key].as_str().unwrap()).unwrap()
 }
 
+fn device_login(
+    auth: &Client,
+    account: Uuid,
+    device: MachineId,
+    machine: &zid::MachineKeyPair,
+) -> Value {
+    let n = auth.challenge("login");
+    let msg = transcript(
+        &auth.audience,
+        "login",
+        &[&n, account.as_bytes(), device.as_bytes()],
+    );
+    let sig = machine
+        .sign(&SigningContext::machine("login").unwrap(), &msg)
+        .unwrap();
+    json!({"account_id":account,"device_id":Uuid::from_bytes(*device.as_bytes()),"challenge":hex::encode(n),"signature":hex::encode(sig.to_bytes())})
+}
+
+fn replace_lost_device(auth: &Client, account: Uuid, backup: &[u8], old_token: Option<&str>) {
+    let identity = IdentityId::new(backup[..16].try_into().unwrap());
+    let recovered_seed = NeuralKey::from_bytes(backup[16..].try_into().unwrap());
+    let restored = derive_identity_signing_key(&recovered_seed, identity).unwrap();
+    let device = MachineId::new(*Uuid::new_v4().as_bytes());
+    let machine = derive_machine_keypair(
+        &NeuralKey::generate().unwrap(),
+        identity,
+        device,
+        0,
+        Caps::FULL_DEVICE,
+    )
+    .unwrap();
+    let key = machine.public_key().to_bytes();
+    let cert = MachineCertificate::issue(
+        &restored,
+        identity,
+        &machine.public_key(),
+        device,
+        0,
+        Caps::FULL_DEVICE,
+    )
+    .unwrap()
+    .to_bytes();
+    let n = auth.challenge("replace-device");
+    let msg = transcript(
+        &auth.audience,
+        "replace-device",
+        &[&n, account.as_bytes(), &key, &cert],
+    );
+    let mut replacement = json!({"account_id":account,"machine_key":hex::encode(key),"certificate":hex::encode(cert),"challenge":hex::encode(n),"signature":sign(&IdentitySigningKey::from_seed(&[1;32]),"replace-device",&msg)});
+    auth.request("POST", "/v1/devices/replace", &replacement, old_token, 401);
+    replacement["signature"] = json!(sign(&restored, "replace-device", &msg));
+    auth.request("POST", "/v1/devices/replace", &replacement, None, 204);
+    auth.request("POST", "/v1/devices/replace", &replacement, None, 401);
+    auth.request("GET", "/v1/me", &Value::Null, old_token, 401);
+    let login = device_login(auth, account, device, &machine);
+    let session = auth.request("POST", "/v1/login", &login, None, 200);
+    auth.request(
+        "GET",
+        "/v1/me",
+        &Value::Null,
+        session["access_token"].as_str(),
+        200,
+    );
+}
+
 #[test]
 #[ignore = "requires two running daemons and disposable PostgreSQL databases; run tests/postgres.sh"]
 fn native_login_identifiers_and_custody() {
@@ -147,16 +212,7 @@ fn native_login_identifiers_and_custody() {
         let result = auth.request("POST", "/v1/accounts", &enrollment, None, 201);
         auth.request("POST", "/v1/accounts", &enrollment, None, 401);
         let id = Uuid::parse_str(result["account_id"].as_str().unwrap()).unwrap();
-        let n = auth.challenge("login");
-        let msg = transcript(
-            &auth.audience,
-            "login",
-            &[&n, id.as_bytes(), device.as_bytes()],
-        );
-        let signature = machine
-            .sign(&SigningContext::machine("login").unwrap(), &msg)
-            .unwrap();
-        let login = json!({"challenge":hex::encode(n),"account_id":id,"device_id":Uuid::from_bytes(*device.as_bytes()),"signature":hex::encode(signature.to_bytes())});
+        let login = device_login(&auth, id, device, &machine);
         let session = auth.request("POST", "/v1/login", &login, None, 200);
         auth.request("POST", "/v1/login", &login, None, 401);
         let token = session["access_token"].as_str();
@@ -191,12 +247,13 @@ fn native_login_identifiers_and_custody() {
             let guardian = IdentitySigningKey::from_seed(&zero_auth_common::random32().unwrap());
             let recovery = guardian.verifying_key().to_bytes();
             let n = vault.challenge("vault-enroll");
+            let backup_key = zero_auth_common::random32().unwrap();
+            let backup = [identity.as_bytes().as_slice(), seed.as_bytes().as_slice()].concat();
             let data = match mode {
                 Custody::EncryptedBackup => {
-                    let key = zero_auth_common::random32().unwrap();
                     let iv = zero_auth_common::random32().unwrap();
-                    let ct = XChaCha20Poly1305::new((&key).into())
-                        .encrypt(XNonce::from_slice(&iv[..24]), seed.as_bytes().as_ref())
+                    let ct = XChaCha20Poly1305::new((&backup_key).into())
+                        .encrypt(XNonce::from_slice(&iv[..24]), backup.as_slice())
                         .unwrap();
                     [&iv[..24], ct.as_slice()].concat()
                 }
@@ -253,7 +310,19 @@ fn native_login_identifiers_and_custody() {
                     },
                 )
                 .unwrap();
-            assert_eq!(recovered, data);
+            let restored = match mode {
+                Custody::EncryptedBackup => {
+                    assert_eq!(recovered, data);
+                    XChaCha20Poly1305::new((&backup_key).into())
+                        .decrypt(XNonce::from_slice(&recovered[..24]), &recovered[24..])
+                        .unwrap()
+                }
+                _ => recovered,
+            };
+            assert_eq!(restored, backup);
+            replace_lost_device(&auth, id, &restored, token);
+            let retired_login = device_login(&auth, id, device, &machine);
+            auth.request("POST", "/v1/login", &retired_login, None, 401);
         }
         auth.request("POST", "/v1/logout", &Value::Null, token, 204);
         auth.request("GET", "/v1/me", &Value::Null, token, 401);

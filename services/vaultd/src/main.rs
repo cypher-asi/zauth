@@ -94,10 +94,14 @@ fn stored_payload(
             if identity.verifying_key().to_bytes() != root {
                 return Err(Failure::Invalid);
             }
+            // Recovery must return the derivation ID together with the seed.
+            let mut recovery_payload = Zeroizing::new(Vec::with_capacity(48));
+            recovery_payload.extend_from_slice(e.identity_id.as_bytes());
+            recovery_payload.extend_from_slice(data);
             let (nonce, ciphertext) = seal(
                 &v.kek,
                 &stored_aad(&v.service.audience, &e.account_id, root, recovery),
-                data,
+                &recovery_payload,
             )?;
             Ok((Some(nonce), ciphertext))
         }

@@ -1,4 +1,5 @@
 mod identifiers;
+mod replacement;
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, Path, State},
@@ -38,7 +39,7 @@ struct Enrollment {
 
 async fn challenge(State(a): State<Auth>, Path(action): Path<String>) -> Api<Json<Value>> {
     match action.as_str() {
-        "enroll" | "login" => a.service.challenge(&action).await,
+        "enroll" | "login" | "replace-device" => a.service.challenge(&action).await,
         _ => Err(Failure::Invalid),
     }
 }
@@ -50,19 +51,28 @@ struct Device {
     certificate: Vec<u8>,
 }
 
-fn verify_enrollment(audience: &str, e: &Enrollment, challenge: &[u8; 32]) -> Api<Device> {
-    let root = decode(&e.root_key)?;
-    let machine = decode(&e.machine_key)?;
-    let certificate = decode(&e.certificate)?;
-    let key = IdentityVerifyingKey::from_bytes(&root)?;
-    let cert = MachineCertificate::from_bytes(&certificate)?;
-    cert.verify(&key, &MachinePublicKey::from_bytes(&machine)?)?;
+fn verify_device_certificate(
+    key: &IdentityVerifyingKey,
+    machine: &[u8],
+    certificate: &[u8],
+) -> Api<MachineCertificate> {
+    let cert = MachineCertificate::from_bytes(certificate)?;
+    cert.verify(key, &MachinePublicKey::from_bytes(machine)?)?;
     if !cert
         .capabilities()
         .contains(MachineKeyCapabilities::AUTHENTICATE | MachineKeyCapabilities::SIGN)
     {
         return Err(Failure::Unauthorized);
     }
+    Ok(cert)
+}
+
+fn verify_enrollment(audience: &str, e: &Enrollment, challenge: &[u8; 32]) -> Api<Device> {
+    let root = decode(&e.root_key)?;
+    let machine = decode(&e.machine_key)?;
+    let certificate = decode(&e.certificate)?;
+    let key = IdentityVerifyingKey::from_bytes(&root)?;
+    let cert = verify_device_certificate(&key, &machine, &certificate)?;
     let msg = transcript(
         audience,
         "enroll",
@@ -126,6 +136,13 @@ async fn login(State(a): State<Auth>, Json(l): Json<Login>) -> Api<Json<Value>> 
     let mut db = a.service.db().await?;
     let tx = db.transaction().await?;
     consume(&tx, &n, "login").await?;
+    // A replacement holds this account lock exclusively while retiring old devices.
+    tx.query_opt(
+        "SELECT id FROM accounts WHERE id=$1 FOR SHARE",
+        &[&l.account_id],
+    )
+    .await?
+    .ok_or(Failure::Unauthorized)?;
     let row = tx
         .query_opt(
             "SELECT public_key FROM devices WHERE account_id=$1 AND id=$2",
@@ -246,6 +263,7 @@ async fn main() -> Result<(), StartupError> {
         .route("/v1/challenges/{action}", post(challenge))
         .route("/v1/accounts", post(enroll))
         .route("/v1/login", post(login))
+        .route("/v1/devices/replace", post(replacement::replace))
         .route("/v1/logout", post(logout))
         .route("/v1/me", get(me))
         .route("/v1/custody-grant", post(grant))
