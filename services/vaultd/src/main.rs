@@ -223,3 +223,6 @@ async fn main() -> Result<(), StartupError> {
         .with_state(v);
     common::serve(&common::private_path("ZERO_VAULT_SOCKET")?, app).await
 }
+
+#[cfg(test)]
+mod tests;

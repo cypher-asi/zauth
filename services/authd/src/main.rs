@@ -254,3 +254,6 @@ async fn main() -> Result<(), StartupError> {
         .with_state(a);
     common::serve(&common::private_path("ZERO_AUTH_SOCKET")?, app).await
 }
+
+#[cfg(test)]
+mod tests;

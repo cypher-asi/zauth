@@ -48,6 +48,10 @@ Build both binaries from this directory with `cargo build --locked --workspace`.
 
 For each secret, use `(umask 077; head -c 32 /dev/urandom > "$new_path")` only when provisioning a new file. Keep backups of managed wrapping keys under separate access controls. Start the two binaries separately. Migrations run transactionally at startup. The socket path must be unused. A service manager can remove a stale socket after confirming the old process has exited. The core services can run on the same machine with privileged local routing or on isolated hosts with their own ingress workers.
 
+### Verification
+
+Run `./check.sh` for the dependency inventory, formatting, lint, crypto regression tests and release builds. Run `./tests/postgres.sh` as a non-root user on Unix with PostgreSQL server tools, curl and Python 3 installed. The script creates two temporary databases, starts both real binaries, exercises every custody mode and verifies cross-account identifier isolation and PostgreSQL constraints. It cleans up its temporary keys and databases.
+
 ## Native API
 
 All bodies use JSON. Binary fields use hex and UUID fields use UUID strings. Protected auth routes require an opaque bearer. All responses are marked `no-store`. The protocol frame begins with `zero-auth/v1`, audience and action in UTF-8. Every field including these three has a four-byte unsigned big-endian byte length. UUIDs in proofs are 16 raw bytes. Challenge, keys, certificates and data digests in proofs use raw bytes. ZID signing contexts use the action as purpose, and the identity or machine role as specified below.

@@ -1457,6 +1457,7 @@ name = "zero-authd"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "chacha20poly1305",
  "hex",
  "serde",
  "serde_json",
