@@ -210,6 +210,30 @@ pub fn grant_message(
         &[issuer.as_bytes(), id, root, choice.label().as_bytes()],
     )
 }
+pub fn unix_time() -> Api<u64> {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|v| v.as_secs())
+        .map_err(|_| Failure::Unavailable)
+}
+pub fn timed_grant(audience: &str, base: &[u8], expires: u64) -> Vec<u8> {
+    transcript(
+        audience,
+        "custody-grant-expiry",
+        &[base, &expires.to_be_bytes()],
+    )
+}
+pub fn socket_path(name: &str) -> Result<PathBuf, StartupError> {
+    let p = PathBuf::from(env_value(name)?);
+    let m = fs::symlink_metadata(p.parent().ok_or("missing socket parent")?)?;
+    let mode = m.mode() & 0o7777;
+    if !p.is_absolute() || !m.is_dir() || !(mode == 0o700 || mode == 0o2710) {
+        return Err(
+            "socket parent must be private (0700) or dedicated setgid traversal-only (2710)".into(),
+        );
+    }
+    Ok(p)
+}
 pub fn private_path(name: &str) -> Result<PathBuf, StartupError> {
     let p = PathBuf::from(env_value(name)?);
     let parent = p.parent().ok_or("missing parent directory")?;
@@ -232,7 +256,12 @@ pub fn read_secret(name: &str) -> Result<zeroize::Zeroizing<[u8; 32]>, StartupEr
 }
 pub async fn serve(path: &Path, app: Router) -> Result<(), StartupError> {
     let listener = tokio::net::UnixListener::bind(path)?;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
+    let shared =
+        fs::metadata(path.parent().ok_or("missing socket parent")?)?.mode() & 0o7777 == 0o2710;
+    fs::set_permissions(
+        path,
+        fs::Permissions::from_mode(if shared { 0o660 } else { 0o600 }),
+    )?;
     axum::serve(
         listener,
         app.layer(axum::middleware::map_response(

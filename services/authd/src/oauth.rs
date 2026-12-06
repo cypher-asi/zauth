@@ -18,6 +18,7 @@ use zero_auth_common::{Api, Failure, digest, random32};
 pub(super) struct IssuerKey {
     key: SigningKey<MlDsa87>,
     jwk: Value,
+    previous: Vec<Value>,
 }
 impl IssuerKey {
     pub(super) fn from_seed(seed: &[u8; 32]) -> Self {
@@ -26,7 +27,34 @@ impl IssuerKey {
         let mut jwk = json!({"alg":"ML-DSA-87","kty":"AKP","pub":B64.encode(vk.encode())});
         jwk["kid"] = json!(B64.encode(digest(jwk.to_string().as_bytes())));
         jwk["use"] = json!("sig");
-        Self { key, jwk }
+        Self {
+            key,
+            jwk,
+            previous: Vec::new(),
+        }
+    }
+    pub(super) fn load_previous(
+        &mut self,
+        path: &std::path::Path,
+    ) -> Result<(), zero_auth_common::StartupError> {
+        let data = std::fs::read(path)?;
+        let keys: Vec<String> = serde_json::from_slice(&data)?;
+        if keys.len() > 4 {
+            return Err("at most four previous OIDC public keys".into());
+        }
+        for public in keys {
+            let bytes = B64.decode(&public)?;
+            if bytes.len() != 2592 {
+                return Err("invalid previous ML-DSA-87 public key".into());
+            }
+            let mut jwk = json!({"alg":"ML-DSA-87","kty":"AKP","pub":public});
+            jwk["kid"] = json!(B64.encode(digest(jwk.to_string().as_bytes())));
+            jwk["use"] = json!("sig");
+            if jwk != self.jwk && !self.previous.contains(&jwk) {
+                self.previous.push(jwk);
+            }
+        }
+        Ok(())
     }
     fn sign(&self, claims: Value) -> Api<String> {
         let header = json!({"alg":"ML-DSA-87","kid":self.jwk["kid"],"typ":"JWT"});
@@ -44,16 +72,36 @@ impl IssuerKey {
     }
 }
 pub(super) fn routes() -> Router<Auth> {
-    Router::new()
+    let public = Router::new()
         .route("/.well-known/openid-configuration", get(discovery))
         .route("/oauth/jwks", get(keys))
+        .route("/oauth/token", post(exchange))
+        .route(
+            "/oauth/userinfo",
+            get(userinfo).options(|| async { StatusCode::NO_CONTENT }),
+        )
+        .route("/oauth/revoke", post(revoke))
+        .layer(axum::middleware::map_response(
+            |mut r: Response| async move {
+                let headers = r.headers_mut();
+                headers.insert("access-control-allow-origin", "*".parse().unwrap());
+                headers.insert(
+                    "access-control-allow-headers",
+                    "Authorization, Content-Type".parse().unwrap(),
+                );
+                headers.insert(
+                    "access-control-allow-methods",
+                    "GET, POST, OPTIONS".parse().unwrap(),
+                );
+                r
+            },
+        ));
+    public
         .route("/v1/me/clients", post(register).get(clients))
         .route("/v1/me/clients/{id}", delete(remove))
         .route("/oauth/request", get(preview))
         .route("/oauth/decision", post(decide))
-        .route("/oauth/token", post(exchange))
-        .route("/oauth/userinfo", get(userinfo))
-        .route("/oauth/revoke", post(revoke))
+        .route("/v1/integrations/zos/establish", post(zos_establish))
 }
 async fn discovery(State(a): State<Auth>) -> Json<Value> {
     let i = &a.service.audience;
@@ -62,7 +110,7 @@ async fn discovery(State(a): State<Auth>) -> Json<Value> {
     )
 }
 async fn keys(State(a): State<Auth>) -> Json<Value> {
-    Json(json!({"keys":[a.oidc.jwk]}))
+    Json(json!({"keys":std::iter::once(&a.oidc.jwk).chain(&a.oidc.previous).collect::<Vec<_>>()}))
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -298,6 +346,20 @@ async fn userinfo(State(a): State<Auth>, h: HeaderMap) -> Api<Json<Value>> {
         .ok_or(Failure::Unauthorized)?;
     let row=a.service.db().await?.query_opt("SELECT s.account_id FROM sessions s JOIN developer_tokens t ON t.session_hash=s.token_hash WHERE t.digest=$1 AND t.expires_at>now() AND s.expires_at>now()",&[&digest(access.as_bytes()).as_slice()]).await?.ok_or(Failure::Unauthorized)?;
     Ok(Json(json!({"sub":row.get::<_,Uuid>(0)})))
+}
+// Exchange a zOS-audience token exactly once. Only the reconciled legacy row
+// can identify the user of the existing application.
+async fn zos_establish(State(a): State<Auth>, h: HeaderMap) -> Api<Json<Value>> {
+    let client = a.zos_client.ok_or(Failure::Missing)?;
+    let access = h
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .ok_or(Failure::Unauthorized)?;
+    let row=a.service.db().await?.query_opt("DELETE FROM developer_tokens t USING sessions s, legacy_bindings b WHERE t.digest=$1 AND t.client_id=$2 AND t.session_hash=s.token_hash AND t.expires_at>now() AND s.expires_at>now() AND b.account_id=s.account_id AND b.source='zos' RETURNING b.legacy_id,s.account_id",&[&digest(access.as_bytes()).as_slice(),&client]).await?.ok_or(Failure::Unauthorized)?;
+    Ok(Json(
+        json!({"legacy_user_id":row.get::<_,String>(0),"sub":row.get::<_,Uuid>(1)}),
+    ))
 }
 #[derive(Deserialize)]
 struct Revoke {

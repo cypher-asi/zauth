@@ -31,6 +31,12 @@ export ZERO_AUTH_OIDC_SEED_FILE="$work/auth/oidc"
 head -c 32 /dev/urandom >"$ZERO_AUTH_OIDC_SEED_FILE"
 export ZERO_VAULT_KEK_FILE="$work/vault/key"
 export ZERO_VAULT_AUTH_PUBLIC_KEY_FILE="$work/vault/issuer.pub"
+export ZERO_AUTH_MAILER="$work/test-mailer"
+export TEST_MAIL_CAPTURE="$work/test-mail.json"
+export ZERO_AUTH_EMAIL_KEY_FILE="$work/auth/email-key"
+head -c 32 /dev/urandom >"$ZERO_AUTH_EMAIL_KEY_FILE"
+printf '#!/bin/sh\ncat > "%s"\n' "$TEST_MAIL_CAPTURE" > "$ZERO_AUTH_MAILER"
+chmod 700 "$ZERO_AUTH_MAILER"
 head -c 32 /dev/urandom >"$ZERO_AUTH_SIGNING_SEED_FILE"
 head -c 32 /dev/urandom >"$ZERO_VAULT_KEK_FILE"
 cargo build --locked --workspace
@@ -49,3 +55,4 @@ grep -q 'database belongs to another service' "$work/mismatch.log"
 cargo test --locked -p zero-authd --test protocol -- --ignored
 psql -X -v ON_ERROR_STOP=1 -d auth -f tests/identifiers.sql >/dev/null
 test "$(psql -XAt -d vault -c 'SELECT count(*) FROM vault_entries')" = 2
+if [[ "${TEST_BROWSER:-0}" == 1 ]]; then node tests/browser/flow.mjs; fi

@@ -28,6 +28,7 @@ struct Auth {
     oidc: Arc<oauth::IssuerKey>,
     mailer: Option<Arc<email::Mailer>>,
     vault_audience: String,
+    zos_client: Option<Uuid>,
 }
 
 #[derive(Deserialize)]
@@ -241,11 +242,13 @@ async fn grant(State(a): State<Auth>, h: HeaderMap) -> Api<Json<Value>> {
         row.get(0),
         choice,
     );
+    let expires = common::unix_time()? + 300;
+    let msg = common::timed_grant(&a.vault_audience, &msg, expires);
     let sig = a
         .signer
         .sign(&SigningContext::identity("custody-grant")?, &msg)?;
     Ok(Json(
-        json!({"grant":hex::encode(sig.to_bytes()),"identity_id":row.get::<_,Uuid>(2),"custody":choice,"vault_audience":a.vault_audience}),
+        json!({"grant":format!("{expires}.{}",hex::encode(sig.to_bytes())),"identity_id":row.get::<_,Uuid>(2),"custody":choice,"vault_audience":a.vault_audience}),
     ))
 }
 #[derive(Deserialize)]
@@ -290,9 +293,17 @@ async fn main() -> Result<(), StartupError> {
             }))
         })
         .transpose()?;
+    let mut issuer_key = oauth::IssuerKey::from_seed(&oidc_seed);
+    if let Some(path) = std::env::var_os("ZERO_AUTH_OIDC_PREVIOUS_KEYS_FILE") {
+        issuer_key.load_previous(std::path::Path::new(&path))?;
+    }
     let a = Auth {
+        zos_client: std::env::var("ZERO_AUTH_ZOS_CLIENT_ID")
+            .ok()
+            .map(|v| Uuid::parse_str(&v))
+            .transpose()?,
         mailer,
-        oidc: Arc::new(oauth::IssuerKey::from_seed(&oidc_seed)),
+        oidc: Arc::new(issuer_key),
         service: Service {
             pool: common::pool(
                 "ZERO_AUTH_DATABASE_URL",
@@ -328,7 +339,7 @@ async fn main() -> Result<(), StartupError> {
         .merge(email::routes())
         .layer(DefaultBodyLimit::max(80 * 1024))
         .with_state(a);
-    common::serve(&common::private_path("ZERO_AUTH_SOCKET")?, app).await
+    common::serve(&common::socket_path("ZERO_AUTH_SOCKET")?, app).await
 }
 
 #[cfg(test)]

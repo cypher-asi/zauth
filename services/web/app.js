@@ -8,7 +8,7 @@ function status(text){el('status').textContent=text;}
 async function api(path,body,token,method){
   const response=await fetch(path,{method:method||(body===undefined?'GET':'POST'),credentials:'omit',redirect:'error',cache:'no-store',headers:{...(body!==undefined&&{'Content-Type':'application/json'}),...(token&&{Authorization:'Bearer '+token})},body:body===undefined?undefined:typeof body==='string'?body:JSON.stringify(body)});
   if(!response.ok)throw Error('Request failed ('+response.status+'). Check the details and try again.');
-  return response.status===204?null:response.json();
+  const text=await response.text(); return text?JSON.parse(text):null;
 }
 function run(fn){return async event=>{event?.preventDefault();if(working)return;working=true;
   try{await fn();}catch(e){status(e.message||'Unable to complete the request.');}finally{working=false;}};}
@@ -89,6 +89,7 @@ async function listLinks(){
   const links=await api('/v1/me/identifiers',undefined,session);
   el('links').replaceChildren(...links.map(x=>{const li=document.createElement('li');li.textContent=x.subject+' · '+(x.verified?'verified':'unverified');return li;}));
 }
+el('external').onsubmit=run(async()=>{await api('/v1/me/identifiers',{provider:el('provider').value,issuer:el('namespace').value,subject:el('subject').value},session);await listLinks();});
 el('mail').onsubmit=run(async()=>{mailChallenge=(await api('/v1/me/email/start',{email:el('email').value},session)).id;show('verify',true);status('Enter the code sent to your email.');});
 el('verify').onsubmit=run(async()=>{await api('/v1/me/email/complete',{id:mailChallenge,code:el('otp').value},session);show('verify',false);await listLinks();status('Email verified.');});
 el('migration').onsubmit=run(async()=>{await api('/v1/me/migration-consent',{legacy_id:el('legacy').value},session);status('Consent recorded. Your existing zOS account must also be verified.');});

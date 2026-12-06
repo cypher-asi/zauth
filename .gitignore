@@ -31,3 +31,4 @@ Thumbs.db
 # Test artifacts
 *.log
 /services/web/dist/
+/services/tests/browser/node_modules/

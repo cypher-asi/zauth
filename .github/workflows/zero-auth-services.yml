@@ -27,6 +27,9 @@ jobs:
       - run: rustup update stable && rustup default stable && rustup target add wasm32-unknown-unknown
       - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
       - run: services/browser/build.sh
+      - run: npm ci --ignore-scripts --prefix services/tests/browser
+      - run: services/tests/browser/node_modules/.bin/playwright-core install chromium
+      - run: TEST_BROWSER=1 services/tests/postgres.sh
       - uses: actions/upload-artifact@v4
         with:
           name: zero-auth-browser

@@ -131,7 +131,18 @@ async fn enroll(State(v): State<Vault>, Json(e): Json<Entry>) -> Api<StatusCode>
         &root,
         e.custody,
     );
-    verify_root(&v.auth_key, "custody-grant", &grant, &e.grant)?;
+    let (expiry, sig) = e.grant.split_once('.').ok_or(Failure::Unauthorized)?;
+    let expires = expiry.parse::<u64>().map_err(|_| Failure::Unauthorized)?;
+    let now = common::unix_time()?;
+    if expires <= now || expires > now + 330 {
+        return Err(Failure::Unauthorized);
+    }
+    verify_root(
+        &v.auth_key,
+        "custody-grant",
+        &common::timed_grant(&v.service.audience, &grant, expires),
+        sig,
+    )?;
     let msg = transcript(
         &v.service.audience,
         "vault-enroll",
@@ -228,7 +239,7 @@ async fn main() -> Result<(), StartupError> {
         .route("/v1/recover", post(recover))
         .layer(DefaultBodyLimit::max(192 * 1024))
         .with_state(v);
-    common::serve(&common::private_path("ZERO_VAULT_SOCKET")?, app).await
+    common::serve(&common::socket_path("ZERO_VAULT_SOCKET")?, app).await
 }
 
 #[cfg(test)]
