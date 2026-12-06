@@ -49,6 +49,43 @@ async function signUp(ctx,mode){
   await page.locator('#finish').click();await page.locator('#signed').waitFor();
   return {page,file,account:await page.locator('#account').innerText()};
 }
+async function emailSignIn(page,method,account){
+  await page.locator('#logout').click();
+  const panel=page.locator('#email-login');
+  if(!await panel.evaluate(node=>node.open))await panel.locator('summary').click();
+  await page.locator('#login-email').fill('owner@example.test');
+  await page.locator('#email-method').selectOption(method);
+  await page.getByRole('button',{name:'Send sign-in email'}).click();
+  await page.locator('#email-finish').waitFor();
+  const msg=JSON.parse(await readFile(process.env.TEST_MAIL_CAPTURE,'utf8'));
+  assert.equal(msg.purpose,'signin_'+method);
+  const pending=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('zero-email-request:/')));
+  const approval={id:pending.id,method};
+  if(method==='code'){
+    const wrong=msg.code==='00000000'?'00000001':'00000000';
+    await page.locator('#login-code').fill(wrong);await page.locator('#email-code button').click();
+    await page.getByText(/Request failed .401/).waitFor();
+    await page.locator('#login-code').fill(msg.code);await page.locator('#email-code button').click();
+    approval.secret=msg.code;
+  }else{
+    const other=await context(),opener=await other.newPage();
+    await opener.goto(msg.link);
+    await opener.locator('#confirm-link').waitFor();
+    assert.equal(new URL(opener.url()).hash,'');
+    await page.locator('#email-finish').click();
+    await page.getByText(/Request failed .401/).waitFor();
+    await opener.locator('#confirm-link').click();
+    await opener.getByText(/Approved. Return/).waitFor();
+    assert.equal(await opener.locator('#signed').isVisible(),false);
+    await other.close();
+    await page.reload();await page.locator('#email-finish').click();
+    approval.secret=new URL(msg.link).hash.split('.')[1];
+  }
+  await page.locator('#signed').waitFor();
+  assert.equal(await page.locator('#account').innerText(),account);
+  const replay=await page.evaluate(async proof=>(await fetch('/v1/email-login/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(proof)})).status,approval);
+  assert.equal(replay,401);
+}
 async function relyingParty(page){
   await page.locator('#register').locator('..').locator('summary').click();
   await page.locator('#appname').fill('zOS test');await page.locator('#redirect').fill(cb);
@@ -103,6 +140,8 @@ try {
       await page.locator('#otp').waitFor();const message=JSON.parse(await readFile(process.env.TEST_MAIL_CAPTURE,'utf8'));
       await page.locator('#otp').fill(message.code);await page.getByRole('button',{name:'Verify email'}).click();
       await page.getByText('owner@example.test · verified').waitFor();
+      await emailSignIn(page,'code',account);
+      await emailSignIn(page,'link',account);
       assert.equal(await relyingParty(page),account);
       await migratedZos(page,account);
     }

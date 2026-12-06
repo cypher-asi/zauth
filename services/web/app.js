@@ -4,6 +4,14 @@ import {random,hex,bytes,save,load,discard,lockKit,unlockKit} from './storage.js
 const el=id=>document.getElementById(id), show=(id,v)=>{el(id).hidden=!v;};
 let local,session,config,mailChallenge,request,working=false;
 const auth=location.origin, vault='/vault';
+const emailRequestKey='zero-email-request:'+location.pathname+location.search;
+const incomingLink=/^#email-login=([0-9a-f-]{36})\.([0-9a-f]{64})$/.exec(location.hash);
+if(location.hash.startsWith('#email-login='))history.replaceState(null,'',location.pathname+location.search);
+function pendingEmail(){
+  const data=JSON.parse(sessionStorage.getItem(emailRequestKey)||'null');
+  if(data && data.expires>Date.now() && data.owner===local?.account)return data;
+  sessionStorage.removeItem(emailRequestKey);return null;
+}
 function status(text){el('status').textContent=text;}
 async function api(path,body,token,method){
   const response=await fetch(path,{method:method||(body===undefined?'GET':'POST'),credentials:'omit',redirect:'error',cache:'no-store',headers:{...(body!==undefined&&{'Content-Type':'application/json'}),...(token&&{Authorization:'Bearer '+token})},body:body===undefined?undefined:typeof body==='string'?body:JSON.stringify(body)});
@@ -17,6 +25,12 @@ async function challenge(base,audience,action){const c=await api(base+'/v1/chall
 const device=p=>new Device(bytes(p.deviceSeed),p.identity,p.device);
 async function login(){const d=device(local);try{const n=await challenge('',auth,'login');session=(await api('/v1/login',d.login(auth,n,local.account))).access_token;}finally{d.free();}}
 async function render(){
+  const emailEnabled=!!local&&!local.pending&&!session&&config.email_login;
+  show('email-login',emailEnabled);
+  const pending=emailEnabled&&pendingEmail();
+  show('email-code',pending?.method==='code');
+  show('email-finish',!!pending);
+  if(pending)el('email-login').open=true;
   show('signup',!local);show('resume',!!local?.pending&&!local.uploaded);show('kit',!!local?.pending&&!!local.account&&local.uploaded);
   show('signin',!!local&&!session&&!local.pending);show('signed',!!session&&!local.pending);
   show('restore',!local?.pending&&!session);show('consent',!!request);
@@ -65,6 +79,34 @@ el('finish').onclick=run(async()=>{
   await save(local);el('kitpass').value='';await render();
 });
 el('signin').onclick=run(async()=>{await login();await render();});
+async function emailProof(purpose,binding){
+  const n=await challenge('',auth,purpose), d=device(local);
+  try{return JSON.parse(d.email_proof(auth,n,local.account,purpose,binding));}finally{d.free();}
+}
+el('email-start').onsubmit=run(async()=>{
+  const email=el('login-email').value.trim(),method=el('email-method').value;
+  const proof=await emailProof('email-start',method+':'+email);
+  const {id,expires_in}=await api('/v1/email-login/start',{email,method,proof});
+  sessionStorage.setItem(emailRequestKey,JSON.stringify({id,method,owner:local.account,expires:Date.now()+expires_in*1000}));
+  el('login-code').value='';await render();
+  status(method==='code'?'Enter the sign-in code sent to your verified email.':'Open the emailed link and approve it, then finish sign-in in this tab.');
+});
+async function finishEmail(){
+  const pending=pendingEmail();if(!pending)throw Error('Request a new sign-in email.');
+  const proof=await emailProof('email-finish',pending.id);
+  session=(await api('/v1/email-login/finish',{id:pending.id,proof})).access_token;
+  sessionStorage.removeItem(emailRequestKey);el('login-code').value='';await render();
+}
+el('email-code').onsubmit=run(async()=>{
+  const pending=pendingEmail();if(!pending)throw Error('Request a new sign-in code.');
+  await api('/v1/email-login/approve',{id:pending.id,method:'code',secret:el('login-code').value});
+  await finishEmail();
+});
+el('email-finish').onclick=run(finishEmail);
+el('confirm-link').onclick=run(async()=>{
+  await api('/v1/email-login/approve',{id:incomingLink[1],method:'link',secret:incomingLink[2]});
+  incomingLink.fill('');show('link-approval',false);status('Approved. Return to the device and tab where you requested sign-in.');
+});
 el('logout').onclick=run(async()=>{await api('/v1/logout',{},session);session=null;await render();});
 function uuidFrom(bytes){const s=hex(bytes);return [s.slice(0,8),s.slice(8,12),s.slice(12,16),s.slice(16,20),s.slice(20)].join('-');}
 async function recoverRoot(k,d){
@@ -139,6 +181,9 @@ el('register').onsubmit=run(async()=>{const c=await api('/v1/me/clients',{name:e
 async function decide(approve){const {redirect}=await api('/oauth/decision',{request,approve},session);location.assign(redirect);}
 el('approve').onclick=run(()=>decide(true));el('deny').onclick=run(()=>decide(false));
 await run(async()=>{
+  if(incomingLink){
+    show('restore',false);show('link-approval',true);status('Confirm your sign-in request.');return;
+  }
   await init();
   config=await api('/v1/config');if(config.issuer!==auth)throw Error('Issuer does not match this origin.');
   if(location.pathname==='/oauth/authorize'){

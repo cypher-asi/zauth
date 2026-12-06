@@ -20,13 +20,13 @@ pub(super) struct Mailer {
     pub key: Zeroizing<[u8; 32]>,
 }
 impl Mailer {
-    fn tag(&self, id: Uuid, code: &str) -> Vec<u8> {
+    pub(super) fn tag(&self, id: Uuid, code: &str) -> Vec<u8> {
         let mut mac = Hmac::<Sha256>::new_from_slice(&*self.key).expect("valid key");
         mac.update(id.as_bytes());
         mac.update(code.as_bytes());
         mac.finalize().into_bytes().to_vec()
     }
-    async fn send(&self, email: &str, code: &str) -> Api<()> {
+    pub(super) async fn send(&self, message: Value) -> Api<()> {
         let mut child = tokio::process::Command::new(&self.command)
             .kill_on_drop(true)
             .env_clear()
@@ -35,8 +35,7 @@ impl Mailer {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|_| Failure::Unavailable)?;
-        let body =
-            json!({"to":email,"purpose":"verify_contact","code":code,"expires_in":600}).to_string();
+        let body = message.to_string();
         tokio::time::timeout(Duration::from_secs(10), async {
             let mut stdin = child.stdin.take().ok_or(Failure::Unavailable)?;
             stdin
@@ -68,7 +67,7 @@ pub(super) fn routes() -> Router<Auth> {
 struct Start {
     email: String,
 }
-fn email_address(s: &str) -> Api<String> {
+pub(super) fn email_address(s: &str) -> Api<String> {
     let (user, domain) = s.split_once('@').ok_or(Failure::Invalid)?;
     if user.is_empty()
         || user.len() > 64
@@ -135,7 +134,9 @@ async fn start(State(a): State<Auth>, h: HeaderMap, Json(r): Json<Start>) -> Api
     )
     .await?;
     tx.commit().await?;
-    mailer.send(&email, &code).await?;
+    mailer
+        .send(json!({"to":email,"purpose":"verify_contact","code":code,"expires_in":600}))
+        .await?;
     Ok(Json(json!({"id":id,"expires_in":600})))
 }
 #[derive(Deserialize)]

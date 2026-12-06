@@ -1,4 +1,5 @@
 mod email;
+mod email_login;
 mod identifiers;
 mod oauth;
 mod policy;
@@ -46,9 +47,8 @@ struct Enrollment {
 
 async fn challenge(State(a): State<Auth>, Path(action): Path<String>) -> Api<Json<Value>> {
     match action.as_str() {
-        "enroll" | "login" | "replace-device" | "account-policy" => {
-            a.service.challenge(&action).await
-        }
+        "enroll" | "login" | "email-start" | "email-finish" | "replace-device"
+        | "account-policy" => a.service.challenge(&action).await,
         _ => Err(Failure::Invalid),
     }
 }
@@ -147,10 +147,22 @@ struct Login {
     signature: String,
 }
 async fn login(State(a): State<Auth>, Json(l): Json<Login>) -> Api<Json<Value>> {
-    let n = nonce(&l.challenge)?;
     let mut db = a.service.db().await?;
     let tx = db.transaction().await?;
-    consume(&tx, &n, "login").await?;
+    verify_login(&a, &tx, &l, "login", &[]).await?;
+    let result = issue_session(&tx, l.account_id).await?;
+    tx.commit().await?;
+    Ok(result)
+}
+async fn verify_login(
+    a: &Auth,
+    tx: &tokio_postgres::Transaction<'_>,
+    l: &Login,
+    purpose: &str,
+    binding: &[&[u8]],
+) -> Api<()> {
+    let n = nonce(&l.challenge)?;
+    consume(tx, &n, purpose).await?;
     // A replacement holds this account lock exclusively while retiring old devices.
     tx.query_opt(
         "SELECT id FROM accounts WHERE id=$1 FOR SHARE",
@@ -166,25 +178,30 @@ async fn login(State(a): State<Auth>, Json(l): Json<Login>) -> Api<Json<Value>> 
         .await?
         .ok_or(Failure::Unauthorized)?;
     let machine = MachinePublicKey::from_bytes(row.get(0))?;
-    let msg = transcript(
-        &a.service.audience,
-        "login",
-        &[&n, l.account_id.as_bytes(), l.device_id.as_bytes()],
-    );
+    let mut fields = vec![
+        n.as_slice(),
+        l.account_id.as_bytes().as_slice(),
+        l.device_id.as_bytes().as_slice(),
+    ];
+    fields.extend_from_slice(binding);
+    let msg = transcript(&a.service.audience, purpose, &fields);
     machine.verify(
-        &SigningContext::machine("login")?,
+        &SigningContext::machine(purpose)?,
         &msg,
         &Signature::from_bytes(&decode(&l.signature)?)?,
     )?;
+    Ok(())
+}
+async fn issue_session(tx: &tokio_postgres::Transaction<'_>, account: Uuid) -> Api<Json<Value>> {
     let token = random32()?;
     tx.execute("DELETE FROM sessions WHERE expires_at <= now()", &[])
         .await?;
     tx.execute(
         "INSERT INTO sessions VALUES ($1,$2,now()+interval '15 minutes')",
-        &[&digest(&token).as_slice(), &l.account_id],
+        &[&digest(&token).as_slice(), &account],
     )
     .await?;
-    tx.commit().await?;
+
     Ok(Json(
         json!({"access_token":hex::encode(token),"token_type":"Bearer","expires_in":900}),
     ))
@@ -329,6 +346,7 @@ async fn main() -> Result<(), StartupError> {
                     include_str!("../migrations/0001.sql"),
                     include_str!("../migrations/0002.sql"),
                     include_str!("../migrations/0003.sql"),
+                    include_str!("../migrations/0004.sql"),
                 ],
             )
             .await?,
@@ -345,7 +363,7 @@ async fn main() -> Result<(), StartupError> {
         .route(
             "/v1/config",
             get(|State(a): State<Auth>| async move {
-                Json(json!({"issuer":a.service.audience,"vault_audience":a.vault_audience}))
+                Json(json!({"issuer":a.service.audience,"email_login":a.mailer.is_some(),"vault_audience":a.vault_audience}))
             }),
         )
         .route("/v1/login", post(login))
@@ -357,6 +375,7 @@ async fn main() -> Result<(), StartupError> {
         .merge(identifiers::routes())
         .merge(oauth::routes())
         .merge(email::routes())
+        .merge(email_login::routes())
         .layer(DefaultBodyLimit::max(80 * 1024))
         .with_state(a);
     common::serve(&common::socket_path("ZERO_AUTH_SOCKET")?, app).await

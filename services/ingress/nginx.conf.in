@@ -41,6 +41,7 @@ http {
         location = /oauth/authorize {root @WEB_ROOT@; try_files /index.html =404;}
         location /ui/ {alias @WEB_ROOT@/;}
         location = /v1/integrations/zos/establish {deny all;}
+        location = /v1/email-login/start {limit_req zone=contact burst=4 nodelay; proxy_pass http://auth;}
         location = /v1/me/email/start {limit_req zone=contact burst=4 nodelay; proxy_pass http://auth;}
         location /vault/ {limit_req zone=actions burst=30 nodelay; proxy_pass http://vault/;}
         location / {limit_req zone=actions burst=30 nodelay; proxy_pass http://auth;}
