@@ -1,0 +1,79 @@
+name: Standalone ZERO Auth
+on:
+  push:
+    paths:
+      - 'services/**'
+      - '.github/workflows/zero-auth-services.yml'
+  pull_request:
+    paths:
+      - 'services/**'
+      - '.github/workflows/zero-auth-services.yml'
+permissions:
+  contents: read
+jobs:
+  services:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable && rustup component add clippy rustfmt
+      - run: services/check.sh
+      - run: services/tests/postgres.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zero-auth-server
+          path: |
+            services/target/release/zero-authd
+            services/target/release/zero-auth-vaultd
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable && rustup target add wasm32-unknown-unknown
+      - run: cargo install --locked wasm-bindgen-cli --version 0.2.130
+      - run: services/browser/build.sh
+      - run: npm ci --ignore-scripts --prefix services/tests/browser
+      - run: services/tests/browser/node_modules/.bin/playwright-core install chromium
+      - run: TEST_BROWSER=1 services/tests/postgres.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zero-auth-browser
+          path: services/web/
+  strict-ingress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: services/ingress/build.sh "$RUNNER_TEMP/pq" > "$RUNNER_TEMP/build.log" || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
+      - run: TEST_PQ_OPENSSL="$RUNNER_TEMP/pq/tls/bin/openssl" TEST_PQ_NGINX="$RUNNER_TEMP/pq/gateway/sbin/nginx" services/ingress/test.sh
+
+      - run: |
+          mkdir -p "$RUNNER_TEMP/gateway-artifact"
+          cp "$RUNNER_TEMP/pq/tls/bin/openssl" "$RUNNER_TEMP/pq/gateway/sbin/nginx" "$RUNNER_TEMP/gateway-artifact/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zero-auth-ingress
+          path: ${{ runner.temp }}/gateway-artifact
+  package:
+    needs: [services, browser, strict-ingress]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: zero-auth-server
+          path: ${{ runner.temp }}/inputs/server
+      - uses: actions/download-artifact@v4
+        with:
+          name: zero-auth-ingress
+          path: ${{ runner.temp }}/inputs/ingress
+      - uses: actions/download-artifact@v4
+        with:
+          name: zero-auth-browser
+          path: ${{ runner.temp }}/inputs/web
+      - run: services/ingress/package.sh "$RUNNER_TEMP/inputs" "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zero-auth-linux-x86_64
+          path: ${{ runner.temp }}/release
