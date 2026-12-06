@@ -119,7 +119,7 @@ impl Device {
                 binding.as_bytes(),
             ],
         );
-        Ok(json!({"account_id":account,"device_id":Uuid::from_bytes(*self.machine.as_bytes()),"challenge":n,"signature":hex::encode(self.key.sign(&SigningContext::machine(purpose)?,&msg)?.to_bytes())}).to_string())
+        Ok(json!({"account_id":account,"device_id":Uuid::from_bytes(*self.machine.as_bytes()).to_string(),"challenge":n,"signature":hex::encode(self.key.sign(&SigningContext::machine(purpose)?,&msg)?.to_bytes())}).to_string())
     }
     pub fn replace(
         &self,
