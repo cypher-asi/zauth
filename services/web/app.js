@@ -1,5 +1,5 @@
-import init,{Device,VaultEnrollment,backup_payload,open_backup} from './dist/zero_auth_browser.js';
-import {random,hex,bytes,save,load,lockKit,unlockKit} from './storage.js';
+import init,{Device,AccountPolicy,VaultEnrollment,backup_payload,open_backup} from './dist/zero_auth_browser.js';
+import {random,hex,bytes,save,load,discard,lockKit,unlockKit} from './storage.js';
 
 const el=id=>document.getElementById(id), show=(id,v)=>{el(id).hidden=!v;};
 let local,session,config,mailChallenge,request,working=false;
@@ -65,6 +65,15 @@ el('finish').onclick=run(async()=>{
 el('signin').onclick=run(async()=>{await login();await render();});
 el('logout').onclick=run(async()=>{await api('/v1/logout',{},session);session=null;await render();});
 function uuidFrom(bytes){const s=hex(bytes);return [s.slice(0,8),s.slice(8,12),s.slice(12,16),s.slice(16,20),s.slice(20)].join('-');}
+async function recoverRoot(k,d){
+    if(k.mode==='self_custody')return bytes(k.root);
+    else{const n=await challenge(vault,config.vault_audience,'vault-recover');
+      const response=await api(vault+'/v1/recover',d.recovery_request(bytes(k.guardian),config.vault_audience,n,k.account));
+      let data=d.open_delivery(config.vault_audience,n,k.account,JSON.stringify(response));
+      if(k.mode==='encrypted_backup')data=open_backup(data,bytes(k.backupKey));
+      if(data.length!==48||uuidFrom(data.slice(0,16))!==k.identity)throw Error('Recovery identity mismatch');
+      const root=data.slice(16);data.fill(0);return root;}
+}
 el('restoreform').onsubmit=run(async()=>{
   const file=el('file').files[0];if(!file||file.size>32768)throw Error('Select a valid recovery kit.');
   const k=await unlockKit(el('pass').value,await file.text());
@@ -73,13 +82,7 @@ el('restoreform').onsubmit=run(async()=>{
   const p={account:k.account,identity:k.identity,device:crypto.randomUUID(),deviceSeed:hex(random(32)),mode:k.mode};
   const d=device(p);let root;
   try{
-    if(k.mode==='self_custody')root=bytes(k.root);
-    else{const n=await challenge(vault,config.vault_audience,'vault-recover');
-      const response=await api(vault+'/v1/recover',d.recovery_request(bytes(k.guardian),config.vault_audience,n,k.account));
-      let data=d.open_delivery(config.vault_audience,n,k.account,JSON.stringify(response));
-      if(k.mode==='encrypted_backup')data=open_backup(data,bytes(k.backupKey));
-      if(data.length!==48||uuidFrom(data.slice(0,16))!==p.identity)throw Error('Recovery identity mismatch');
-      root=data.slice(16);data.fill(0);}
+    root=await recoverRoot(k,d);
     const n=await challenge('',auth,'replace-device');
     await api('/v1/devices/replace',d.replace(root,auth,n,p.account));await save(p);local=p;
     el('pass').value='';await login();await render();
@@ -93,6 +96,43 @@ el('external').onsubmit=run(async()=>{await api('/v1/me/identifiers',{provider:e
 el('mail').onsubmit=run(async()=>{mailChallenge=(await api('/v1/me/email/start',{email:el('email').value},session)).id;show('verify',true);status('Enter the code sent to your email.');});
 el('verify').onsubmit=run(async()=>{await api('/v1/me/email/complete',{id:mailChallenge,code:el('otp').value},session);show('verify',false);await listLinks();status('Email verified.');});
 el('migration').onsubmit=run(async()=>{await api('/v1/me/migration-consent',{legacy_id:el('legacy').value},session);status('Consent recorded. Your existing zOS account must also be verified.');});
+async function resumePolicy(){
+  const t=local.transition;
+  if(t.confirmation&&(await api('/v1/accounts/deletion-status',{token:t.confirmation})).deleted){await discard();local=null;session=null;await render();status('Account deletion confirmed.');return;}
+  await login();
+  const me=await api('/v1/me',undefined,session);
+  if(me.generation===t.version){
+    const policy=new AccountPolicy(bytes(t.root),local.identity,local.account,auth,config.vault_audience,BigInt(t.version));
+    try {
+      const n=await challenge('',auth,'account-policy');
+      let receipt;
+      if(me.custody!=='self_custody'){
+        const {grant}=await api('/v1/custody-grant',{},session);
+        const vn=await challenge(vault,config.vault_audience,'vault-forget');
+        ({receipt}=await api(vault+'/v1/forget',policy.forget(me.custody,t.target,grant,n,vn)));
+      }
+      const signed=JSON.parse(policy.change(t.target,n,receipt));
+      if(t.target==='delete'){t.confirmation=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes(signed.signature))));await save(local);}
+      await api('/v1/accounts/policy',signed);
+    }finally{policy.free();}
+  }else if(me.generation!==t.version+1 || me.custody!==t.target){throw Error('Account settings changed on another device.');}
+  if(t.target==='delete'){await discard();local=null;session=null;await render();status('Your account and online vault entry were deleted.');return;}
+  const p={account:local.account,identity:local.identity,device:local.device,deviceSeed:local.deviceSeed,root:t.root,mode:t.target,pending:true};
+  if(p.mode!=='self_custody')p.guardian=hex(random(32));
+  if(p.mode==='encrypted_backup'){p.backupKey=hex(random(32));p.blob=hex(backup_payload(bytes(p.root),p.identity,bytes(p.backupKey)));}
+  local=p;await save(p);await completeSignup();
+}
+el('policy').onsubmit=run(async()=>{
+  const file=el('policyfile').files[0],target=el('target').value;
+  if(!file||file.size>32768||el('confirm').value!==local.account)throw Error('Confirm your account UUID and current kit.');
+  const k=await unlockKit(el('policypass').value,await file.text());
+  const me=await api('/v1/me',undefined,session);
+  if(k.issuer!==auth||k.account!==local.account||k.identity!==local.identity||k.mode!==me.custody||target===me.custody)throw Error('Check the current kit and requested change.');
+  const d=device(local);
+  try{const root=await recoverRoot(k,d);local.transition={target,root:hex(root),version:me.generation};root.fill(0);await save(local);}
+  finally{d.free();}
+  el('policypass').value='';el('confirm').value='';el('finish').disabled=true;await resumePolicy();
+});
 el('register').onsubmit=run(async()=>{const c=await api('/v1/me/clients',{name:el('appname').value,redirect_uri:el('redirect').value},session);el('registered').textContent='Client ID '+c.client_id;});
 async function decide(approve){const {redirect}=await api('/oauth/decision',{request,approve},session);location.assign(redirect);}
 el('approve').onclick=run(()=>decide(true));el('deny').onclick=run(()=>decide(false));
@@ -105,5 +145,6 @@ await run(async()=>{
     el('client').textContent=preview.name+' requests your account ID. Callback: '+preview.redirect_uri;
   }
   local=await load();
+  if(local?.transition){await resumePolicy();return;}
   if(local?.pending)await completeSignup();else await render();
 })();

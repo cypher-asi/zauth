@@ -1,5 +1,7 @@
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import zos from '../../integrations/zos/session.cjs';
 import {readFile} from 'node:fs/promises';
 import {request} from 'node:http';
 import {fileURLToPath} from 'node:url';
@@ -68,6 +70,25 @@ async function relyingParty(page){
   assert.equal(result.sub,result.resource);assert.ok(result.rejected&&result.replay);assert.equal(result.status,401);
   return result.sub;
 }
+async function migratedZos(page,account){
+  const clientId=process.env.ZERO_AUTH_ZOS_CLIENT_ID;
+  const legacy='b0959f29-49ea-47b0-91e2-4fbdbf50ea1b';
+  assert.match(account,/^[0-9a-f-]{36}$/);
+  // Disposable fixtures represent a reconciled, opt-in zOS cohort.
+  execFileSync('psql',['-Xq','-v','ON_ERROR_STOP=1','-d','auth','-c',
+    "INSERT INTO developer_clients(id,owner_id,name,redirect_uri) VALUES('"+clientId+"','"+account+"','zOS','"+cb+"'); INSERT INTO legacy_bindings(source,legacy_id,account_id) VALUES('zos','"+legacy+"','"+account+"')"]);
+  const cfg={issuer,clientId,redirectUri:cb};
+  await page.goto(rp);
+  await page.evaluate(async cfg=>{const {zeroAuth}=await import('/ui/sdk.js');await zeroAuth(cfg).start();},cfg);
+  await page.waitForURL(issuer+'/oauth/authorize?**');await page.locator('#signin').click();await page.locator('#approve').click();await page.waitForURL(cb+'?**');
+  const token=await page.evaluate(async cfg=>{const {zeroAuth}=await import('/ui/sdk.js');return (await zeroAuth(cfg).finish()).accessToken;},cfg);
+  const establish=zos.zeroAuthSession({socketPath:process.env.ZERO_AUTH_SOCKET,issueSession:async(id,sub)=>({id,sub})});
+  const req={get:()=> 'Bearer '+token};
+  const res={set(){},json:x=>x,sendStatus:x=>x};
+  const fail=e=>{throw e;};
+  assert.deepEqual(await establish(req,res,fail),{id:legacy,sub:account});
+  assert.equal(await establish(req,res,fail),401);
+}
 try {
   for(const mode of ['self_custody','encrypted_backup','managed_recovery']){
     const ctx=await context(),{page,file,account}=await signUp(ctx,mode);
@@ -78,11 +99,19 @@ try {
       await page.locator('#otp').fill(message.code);await page.getByRole('button',{name:'Verify email'}).click();
       await page.getByText('owner@example.test · verified').waitFor();
       assert.equal(await relyingParty(page),account);
+      await migratedZos(page,account);
     }
     const fresh=await context();const recovery=await fresh.newPage();await recovery.goto(issuer);
     await recovery.locator('#restore summary').click();await recovery.locator('#file').setInputFiles(file);
     await recovery.locator('#pass').fill(kitPass);await recovery.getByRole('button',{name:'Recover and replace old devices'}).click();
     await recovery.locator('#signed').waitFor();assert.equal(await recovery.locator('#account').innerText(),account);
+    if(mode==='managed_recovery'){
+      const panel=recovery.locator('#policy');await panel.locator('..').locator('summary').click();
+      await recovery.locator('#policyfile').setInputFiles(file);await recovery.locator('#policypass').fill(kitPass);
+      await recovery.locator('#target').selectOption('delete');await recovery.locator('#confirm').fill(account);
+      await panel.getByRole('button').click();await recovery.getByText('Your account and online vault entry were deleted.').waitFor();
+      await recovery.reload();await recovery.locator('#signup').waitFor();
+    }
     await fresh.close();await ctx.close();
   }
   console.log('Browser signup, recovery, email verification and cross-origin PKCE passed.');

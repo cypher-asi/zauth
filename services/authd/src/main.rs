@@ -1,6 +1,7 @@
 mod email;
 mod identifiers;
 mod oauth;
+mod policy;
 mod replacement;
 use axum::{
     Json, Router,
@@ -25,6 +26,7 @@ use zid::{
 struct Auth {
     service: Service,
     signer: Arc<IdentitySigningKey>,
+    vault_receipt_key: Option<IdentityVerifyingKey>,
     oidc: Arc<oauth::IssuerKey>,
     mailer: Option<Arc<email::Mailer>>,
     vault_audience: String,
@@ -44,7 +46,9 @@ struct Enrollment {
 
 async fn challenge(State(a): State<Auth>, Path(action): Path<String>) -> Api<Json<Value>> {
     match action.as_str() {
-        "enroll" | "login" | "replace-device" => a.service.challenge(&action).await,
+        "enroll" | "login" | "replace-device" | "account-policy" => {
+            a.service.challenge(&action).await
+        }
         _ => Err(Failure::Invalid),
     }
 }
@@ -216,17 +220,20 @@ async fn logout(State(a): State<Auth>, h: HeaderMap) -> Api<StatusCode> {
 async fn me(State(a): State<Auth>, h: HeaderMap) -> Api<Json<Value>> {
     let (db, id) = session(&a, &h).await?;
     let row = db
-        .query_one("SELECT custody,root_key FROM accounts WHERE id=$1", &[&id])
+        .query_one(
+            "SELECT custody,root_key,custody_generation FROM accounts WHERE id=$1",
+            &[&id],
+        )
         .await?;
     Ok(Json(
-        json!({"account_id":id,"did":IdentityVerifyingKey::from_bytes(row.get(1))?.did(),"custody":row.get::<_,String>(0)}),
+        json!({"account_id":id,"generation":row.get::<_,i64>(2),"did":IdentityVerifyingKey::from_bytes(row.get(1))?.did(),"custody":row.get::<_,String>(0)}),
     ))
 }
 async fn grant(State(a): State<Auth>, h: HeaderMap) -> Api<Json<Value>> {
     let (db, id) = session(&a, &h).await?;
     let row = db
         .query_one(
-            "SELECT root_key,custody,identity_id FROM accounts WHERE id=$1",
+            "SELECT root_key,custody,identity_id,custody_generation FROM accounts WHERE id=$1",
             &[&id],
         )
         .await?;
@@ -242,13 +249,14 @@ async fn grant(State(a): State<Auth>, h: HeaderMap) -> Api<Json<Value>> {
         row.get(0),
         choice,
     );
+    let version: i64 = row.get(3);
     let expires = common::unix_time()? + 300;
-    let msg = common::timed_grant(&a.vault_audience, &msg, expires);
+    let msg = common::timed_grant(&a.vault_audience, &msg, version, expires);
     let sig = a
         .signer
         .sign(&SigningContext::identity("custody-grant")?, &msg)?;
     Ok(Json(
-        json!({"grant":format!("{expires}.{}",hex::encode(sig.to_bytes())),"identity_id":row.get::<_,Uuid>(2),"custody":choice,"vault_audience":a.vault_audience}),
+        json!({"grant":format!("{version}.{expires}.{}",hex::encode(sig.to_bytes())),"identity_id":row.get::<_,Uuid>(2),"custody":choice,"vault_audience":a.vault_audience}),
     ))
 }
 #[derive(Deserialize)]
@@ -297,7 +305,16 @@ async fn main() -> Result<(), StartupError> {
     if let Some(path) = std::env::var_os("ZERO_AUTH_OIDC_PREVIOUS_KEYS_FILE") {
         issuer_key.load_previous(std::path::Path::new(&path))?;
     }
+    let vault_receipt_key = if let Some(path) = std::env::var_os("ZERO_AUTH_VAULT_PUBLIC_KEY_FILE")
+    {
+        Some(IdentityVerifyingKey::from_bytes(&hex::decode(
+            std::fs::read_to_string(path)?.trim(),
+        )?)?)
+    } else {
+        None
+    };
     let a = Auth {
+        vault_receipt_key,
         zos_client: std::env::var("ZERO_AUTH_ZOS_CLIENT_ID")
             .ok()
             .map(|v| Uuid::parse_str(&v))
@@ -311,6 +328,7 @@ async fn main() -> Result<(), StartupError> {
                 &[
                     include_str!("../migrations/0001.sql"),
                     include_str!("../migrations/0002.sql"),
+                    include_str!("../migrations/0003.sql"),
                 ],
             )
             .await?,
@@ -322,6 +340,8 @@ async fn main() -> Result<(), StartupError> {
     let app = Router::new()
         .route("/v1/challenges/{action}", post(challenge))
         .route("/v1/accounts", post(enroll))
+        .route("/v1/accounts/policy", post(policy::change))
+        .route("/v1/accounts/deletion-status", post(policy::deleted))
         .route(
             "/v1/config",
             get(|State(a): State<Auth>| async move {

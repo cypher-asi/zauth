@@ -30,14 +30,15 @@ def main():
     for b in rows(args.approved_bindings):
         if set(b)!={"legacy_id","account_id","evidence_ref"} or not valid_text(b["legacy_id"]) or not valid_text(b["evidence_ref"]) or b["legacy_id"] in approved:
             raise ValueError("invalid or duplicate legacy binding")
-        approved[b["legacy_id"]]=str(uuid.UUID(b["account_id"]))
+        approved[b["legacy_id"]]=(str(uuid.UUID(b["account_id"])),b["evidence_ref"])
     staging=[]
     for row in rows(args.export):
         legacy=row["legacy_id"]
         if not valid_text(legacy) or not isinstance(row["identifiers"],list):raise ValueError("invalid export")
         for link in row["identifiers"]:
             if set(link)!={"provider","issuer","subject"} or link["provider"] not in {"matrix","email","wallet","legacy-oauth"} or not all(valid_text(s) for s in link.values()):raise ValueError("invalid identifier")
-        staging.append(dict(legacy=legacy,account=approved.get(legacy),links=row["identifiers"]))
+        account,evidence=approved.get(legacy,(None,None))
+        staging.append(dict(legacy=legacy,account=account,evidence=evidence,links=row["identifiers"]))
     if len({r["legacy"] for r in staging})!=len(staging):raise ValueError("duplicate source account")
     sql=Path(__file__).with_name("import.sql").read_text()
     payload="\n".join(base64.b64encode(json.dumps(r).encode()).decode() for r in staging)

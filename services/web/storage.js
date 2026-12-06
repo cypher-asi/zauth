@@ -36,3 +36,5 @@ export async function lockKit(pass,content){
 export async function unlockKit(pass,raw){const k=JSON.parse(raw);
   if(k.version!==1||bytes(k.salt).length!==16||bytes(k.iv).length!==12)throw Error('Unsupported kit');
   return open(await kitKey(pass,bytes(k.salt)),bytes(k.iv),bytes(k.data));}
+
+export async function discard(){const tx=db.transaction('device','readwrite');const done=new Promise((ok,fail)=>{tx.oncomplete=ok;tx.onabort=()=>fail(tx.error);});tx.objectStore('device').clear();await done;}

@@ -210,17 +210,18 @@ pub fn grant_message(
         &[issuer.as_bytes(), id, root, choice.label().as_bytes()],
     )
 }
+pub use frame::receipt_message;
 pub fn unix_time() -> Api<u64> {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|v| v.as_secs())
         .map_err(|_| Failure::Unavailable)
 }
-pub fn timed_grant(audience: &str, base: &[u8], expires: u64) -> Vec<u8> {
+pub fn timed_grant(audience: &str, base: &[u8], generation: i64, expires: u64) -> Vec<u8> {
     transcript(
         audience,
         "custody-grant-expiry",
-        &[base, &expires.to_be_bytes()],
+        &[base, &generation.to_be_bytes(), &expires.to_be_bytes()],
     )
 }
 pub fn socket_path(name: &str) -> Result<PathBuf, StartupError> {

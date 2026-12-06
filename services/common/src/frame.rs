@@ -18,3 +18,26 @@ pub fn transcript(audience: &str, purpose: &str, fields: &[&[u8]]) -> Vec<u8> {
     }
     out
 }
+
+pub fn receipt_message(
+    issuer: &str,
+    vault: &str,
+    id: &[u8],
+    root: &[u8],
+    version: i64,
+    challenge: &[u8],
+    target: &str,
+) -> Vec<u8> {
+    transcript(
+        issuer,
+        "vault-erased",
+        &[
+            vault.as_bytes(),
+            id,
+            root,
+            &version.to_be_bytes(),
+            challenge,
+            target.as_bytes(),
+        ],
+    )
+}

@@ -258,3 +258,71 @@ pub fn verify_jws(key: &[u8], message: &[u8], signature: &[u8]) -> bool {
     };
     VerifyingKey::<MlDsa87>::decode(&key).verify_with_context(message, b"", &sig)
 }
+
+#[wasm_bindgen]
+pub struct AccountPolicy {
+    key: IdentitySigningKey,
+    account: [u8; 16],
+    issuer: String,
+    vault: String,
+    generation: i64,
+}
+#[wasm_bindgen]
+impl AccountPolicy {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        root_seed: &[u8],
+        identity: &str,
+        account: &str,
+        issuer: &str,
+        vault: &str,
+        generation: i64,
+    ) -> Result<AccountPolicy> {
+        let key = derive_identity_signing_key(&seed(root_seed)?, IdentityId::new(id(identity)?))?;
+        Ok(Self {
+            key,
+            account: id(account)?,
+            issuer: issuer.into(),
+            vault: vault.into(),
+            generation,
+        })
+    }
+    pub fn change(&self, target: &str, n: &str, receipt: Option<String>) -> Result<String> {
+        let msg = frame::transcript(
+            &self.issuer,
+            "account-policy",
+            &[
+                &challenge(n)?,
+                &self.account,
+                target.as_bytes(),
+                &self.generation.to_be_bytes(),
+            ],
+        );
+        Ok(json!({"account_id":Uuid::from_bytes(self.account).to_string(),"target":target,"challenge":n,"signature":sig(&self.key,"account-policy",&msg)?,"receipt":receipt}).to_string())
+    }
+    pub fn forget(
+        &self,
+        prior: &str,
+        target: &str,
+        grant: &str,
+        auth_nonce: &str,
+        vault_nonce: &str,
+    ) -> Result<String> {
+        let root = self.key.verifying_key().to_bytes();
+        let receipt = frame::receipt_message(
+            &self.issuer,
+            &self.vault,
+            &self.account,
+            &root,
+            self.generation,
+            &challenge(auth_nonce)?,
+            target,
+        );
+        let msg = frame::transcript(
+            &self.vault,
+            "vault-forget",
+            &[&challenge(vault_nonce)?, &receipt],
+        );
+        Ok(json!({"account_id":Uuid::from_bytes(self.account).to_string(),"root_key":hex::encode(root),"custody":prior,"target":target,"grant":grant,"challenge":vault_nonce,"auth_challenge":auth_nonce,"signature":sig(&self.key,"vault-forget",&msg)?}).to_string())
+    }
+}
