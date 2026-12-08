@@ -6,7 +6,7 @@ edition = "2021"
 [dependencies]
 # Core crates
 zid-crypto = { path = "../zid-crypto" }
-zid-storage = { path = "../zid-storage" }
+zid-storage = { path = "../zid-storage", default-features = false }
 
 # Serialization
 serde = { version = "1.0", features = ["derive"] }
