@@ -106,6 +106,9 @@ pub const CF_RATE_LIMITS: &str = "rate_limits";
 /// OPAQUE ServerSetup blob: "setup" → encrypted ServerSetup
 pub const CF_OPAQUE_SERVER_SETUP: &str = "opaque_server_setup";
 
+/// Ephemeral OPAQUE login state: login_state_id → OpaqueLoginState (60-second TTL)
+pub const CF_OPAQUE_LOGIN_STATE: &str = "opaque_login_state";
+
 /// Get all column family names
 pub fn all_column_families() -> Vec<&'static str> {
     vec![
@@ -143,6 +146,7 @@ pub fn all_column_families() -> Vec<&'static str> {
         CF_REPUTATION,
         CF_RATE_LIMITS,
         CF_OPAQUE_SERVER_SETUP,
+        CF_OPAQUE_LOGIN_STATE,
     ]
 }
 
