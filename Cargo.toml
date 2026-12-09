@@ -29,7 +29,7 @@ license = "MIT OR Apache-2.0"
 # Default features are off; zauth needs serde (stored machine capabilities)
 # and shamir (Neural Shards). For a local zid checkout, see
 # .cargo/config.toml.example.
-zid = { git = "https://github.com/cypher-asi/zid", rev = "479cdf46eaeec38d380d7bd118bf2ffc2914b166", default-features = false, features = ["serde", "shamir"] }
+zid = { git = "https://github.com/cypher-asi/zid", rev = "3a18b3b479fef05e3e1a05ad4e1a600f544b7ada", default-features = false, features = ["serde", "shamir"] }
 
 # Cryptography
 chacha20poly1305 = "0.10"
