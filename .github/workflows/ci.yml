@@ -242,3 +242,17 @@ jobs:
           done
           echo "$PRODUCTION_URL/health did not answer 200 after the deploy" >&2
           exit 1
+
+  # Temporary (never merged): are the Vercel secrets environment secrets?
+  env-probe:
+    runs-on: ubuntu-24.04
+    environment: zauth-vercel-production-env
+    steps:
+      - env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [ -n "${!name}" ]; then echo "$name: set"; else echo "$name: missing"; fi
+          done
