@@ -10,6 +10,7 @@ import { PasswordCard } from './account/PasswordCard'
 import { SessionCard } from './account/SessionCard'
 import { SignInMethods } from './account/SignInMethods'
 import { ThisDevice } from './account/ThisDevice'
+import { PageTitle } from '@/components/PageTitle'
 
 export function Account() {
   const { session } = useSession()
@@ -25,7 +26,7 @@ export function Account() {
 
   return (
     <Layout>
-      <h1>Your account</h1>
+      <PageTitle>Your account</PageTitle>
       {welcome && (
         <Alert kind="success">
           Welcome to zid. Your account is ready.

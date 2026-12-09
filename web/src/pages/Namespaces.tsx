@@ -7,6 +7,11 @@ import { useLoad } from '@/lib/hooks'
 import { tokenNamespace, tokenSubject } from '@/lib/jwt'
 import { useSession } from '@/session/useSession'
 import { CreateNamespaceForm } from './namespaces/CreateNamespaceForm'
+import { Text } from '@cypher-asi/zui'
+import { ButtonLink } from '@/components/ButtonLink'
+import { PageTitle } from '@/components/PageTitle'
+import { Section } from '@/components/Section'
+import { Badge } from '@/components/Badge'
 
 export function Namespaces() {
   const { call, session } = useSession()
@@ -16,18 +21,17 @@ export function Namespaces() {
 
   return (
     <Layout>
-      <h1>Namespaces</h1>
-      <p className="muted">
+      <PageTitle>Namespaces</PageTitle>
+      <Text variant="muted">
         Namespaces group accounts, for example a team or an app. You can create your own and add other zid accounts
         to them.
-      </p>
+      </Text>
       <CreateNamespaceForm onCreated={reload} />
-      <section className="card" aria-labelledby="namespaces-title">
-        <h2 id="namespaces-title">Your namespaces</h2>
+      <Section title="Your namespaces">
         <AsyncView state={state} onRetry={reload}>
           {(namespaces) =>
             namespaces.length === 0 ? (
-              <p className="muted">You are not in any namespace yet.</p>
+              <Text variant="muted">You are not in any namespace yet.</Text>
             ) : (
               <ul className="list">
                 {namespaces.map((ns) => (
@@ -37,22 +41,22 @@ export function Namespaces() {
                         <Link to={`/account/namespaces/${ns.namespace_id}`}>
                           <strong>{ns.name}</strong>
                         </Link>
-                        {ns.namespace_id === defaultNamespace && <span className="badge badge-accent">Default</span>}
-                        {ns.owner_identity_id === me && <span className="badge">Owner</span>}
-                        {!ns.active && <span className="badge badge-danger">Deactivated</span>}
+                        {ns.namespace_id === defaultNamespace && <Badge tone="accent">Default</Badge>}
+                        {ns.owner_identity_id === me && <Badge>Owner</Badge>}
+                        {!ns.active && <Badge tone="danger">Deactivated</Badge>}
                       </div>
-                      <span className="muted small">Created {formatDate(ns.created_at)}</span>
+                      <Text as="span" variant="muted" size="sm">Created {formatDate(ns.created_at)}</Text>
                     </div>
-                    <Link to={`/account/namespaces/${ns.namespace_id}`} className="btn btn-secondary">
+                    <ButtonLink to={`/account/namespaces/${ns.namespace_id}`} variant="secondary">
                       Open
-                    </Link>
+                    </ButtonLink>
                   </li>
                 ))}
               </ul>
             )
           }
         </AsyncView>
-      </section>
+      </Section>
     </Layout>
   )
 }

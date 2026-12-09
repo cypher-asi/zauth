@@ -7,6 +7,9 @@ import { formatDate } from '@/lib/format'
 import { useAction } from '@/lib/hooks'
 import { assignableRoles, canManage, ROLE_LABELS } from '@/lib/namespaces'
 import { useSession } from '@/session/useSession'
+import { Code, Text } from '@cypher-asi/zui'
+import { Section } from '@/components/Section'
+import { Badge } from '@/components/Badge'
 
 interface MemberListProps {
   namespace: Namespace
@@ -42,8 +45,7 @@ export function MemberList({ namespace, members, role, me, onChanged, onLeft }: 
   }
 
   return (
-    <section className="card" aria-labelledby="members-title">
-      <h2 id="members-title">Members</h2>
+    <Section title="Members">
       {error && <Alert kind="error">{error}</Alert>}
       {notice && <Alert kind="success">{notice}</Alert>}
       <ul className="list">
@@ -51,7 +53,7 @@ export function MemberList({ namespace, members, role, me, onChanged, onLeft }: 
           <MemberRow key={m.identity_id} member={m} role={role} me={me} busy={busy} onRole={changeRole} onRemove={remove} />
         ))}
       </ul>
-    </section>
+    </Section>
   )
 }
 
@@ -72,10 +74,10 @@ function MemberRow({ member, role, me, busy, onRole, onRemove }: MemberRowProps)
     <li>
       <div>
         <div className="row">
-          <code>{member.identity_id}</code>
-          {self && <span className="badge badge-accent">You</span>}
+          <Code>{member.identity_id}</Code>
+          {self && <Badge tone="accent">You</Badge>}
         </div>
-        <span className="muted small">Joined {formatDate(member.joined_at)}</span>
+        <Text as="span" variant="muted" size="sm">Joined {formatDate(member.joined_at)}</Text>
       </div>
       <div className="row">
         {manageable && roles.length > 1 ? (
@@ -93,7 +95,7 @@ function MemberRow({ member, role, me, busy, onRole, onRemove }: MemberRowProps)
             ))}
           </select>
         ) : (
-          <span className="badge">{ROLE_LABELS[member.role]}</span>
+          <Badge>{ROLE_LABELS[member.role]}</Badge>
         )}
         {(manageable || (self && member.role !== 'owner')) && (
           <Button variant="danger" busy={busy} onClick={() => onRemove(member)}>

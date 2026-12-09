@@ -7,6 +7,8 @@ import { createSelfCustodyAccount } from '@/flows/account'
 import { useAction } from '@/lib/hooks'
 import { useDeviceSetup } from '@/lib/useDeviceSetup'
 import { NewPhrasesStep } from './NewPhrasesStep'
+import { Text } from '@cypher-asi/zui'
+import { PageTitle } from '@/components/PageTitle'
 
 export function SelfCustodySignUp({ onBack }: { onBack: () => void }) {
   const { busy, error, run } = useAction()
@@ -25,11 +27,11 @@ export function SelfCustodySignUp({ onBack }: { onBack: () => void }) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <h1>Keep the keys yourself</h1>
-      <p className="muted">
+      <PageTitle>Keep the keys yourself</PageTitle>
+      <Text variant="muted">
         Your account key is generated here, in this browser. zid only receives your public keys. The keys stay on this
         device, encrypted with a passphrase you choose.
-      </p>
+      </Text>
       {error && <Alert kind="error">{error}</Alert>}
       <DeviceSetupFields setup={setup} />
       <div className="row">

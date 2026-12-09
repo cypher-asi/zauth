@@ -6,6 +6,7 @@ import { Field } from '@/components/Field'
 import { signInWithEmail } from '@/flows/account'
 import { useAction } from '@/lib/hooks'
 import { useSession } from '@/session/useSession'
+import { Text } from '@cypher-asi/zui'
 
 export function EmailSignInForm({ onSignedIn }: { onSignedIn: () => void }) {
   const { signIn } = useSession()
@@ -37,11 +38,11 @@ export function EmailSignInForm({ onSignedIn }: { onSignedIn: () => void }) {
       <Button type="submit" block busy={busy} disabled={!email || !password}>
         {busy ? 'Signing in…' : 'Sign in'}
       </Button>
-      <p className="muted small spaced-top">
+      <Text variant="muted" size="sm" className="spaced-top">
         <Link to="/forgot-password" state={{ email: email.trim() }}>
           Forgot your password?
         </Link>
-      </p>
+      </Text>
     </form>
   )
 }

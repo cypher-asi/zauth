@@ -4,6 +4,7 @@ import { Button } from '@/components/Button'
 import { formatDate } from '@/lib/format'
 import { useAction } from '@/lib/hooks'
 import { useSession } from '@/session/useSession'
+import { Section } from '@/components/Section'
 
 const METHOD_LABELS = {
   device: 'keys on this device',
@@ -33,8 +34,7 @@ export function SessionCard() {
   }
 
   return (
-    <section className="card" aria-labelledby="session-title">
-      <h2 id="session-title">Session</h2>
+    <Section title="Session">
       <p>
         Signed in with {METHOD_LABELS[session.method]}. Access renews automatically; it is valid until{' '}
         {formatDate(new Date(session.expiresAt).toISOString())} unless renewed.
@@ -48,6 +48,6 @@ export function SessionCard() {
           Sign out everywhere
         </Button>
       </div>
-    </section>
+    </Section>
   )
 }

@@ -3,6 +3,7 @@ import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
 import type { VaultSummary } from '@/session/storage'
 import { ChangePassphraseForm } from './ChangePassphraseForm'
+import { Section } from '@/components/Section'
 
 interface ThisDeviceProps {
   summary: VaultSummary
@@ -19,21 +20,22 @@ export function ThisDevice({ summary }: ThisDeviceProps) {
   }
 
   return (
-    <section className="card" aria-labelledby="device-title">
-      <div className="card-header">
-        <h2 id="device-title">This browser</h2>
-        {!changing && (
-          <Button variant="secondary" onClick={() => setChanging(true)}>
+    <Section
+      title="This browser"
+      actions={
+        !changing && (
+          <Button variant="secondary" size="sm" onClick={() => setChanging(true)}>
             Change passphrase
           </Button>
-        )}
-      </div>
+        )
+      }
+    >
       <p>
         Holds your keys as “{summary.device_name}”
         {summary.has_shards ? ', with two of your five recovery pieces.' : '.'}
       </p>
       {done && <Alert kind="success">Device passphrase changed.</Alert>}
       {changing && <ChangePassphraseForm onDone={onDone} onCancel={() => setChanging(false)} />}
-    </section>
+    </Section>
   )
 }
