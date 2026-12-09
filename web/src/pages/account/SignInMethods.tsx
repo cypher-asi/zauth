@@ -25,10 +25,9 @@ export function SignInMethods() {
   const [adding, setAdding] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const onEmailAdded = () => {
+  const onEmailAdded = (email: string) => {
     setAdding(false)
-    setNotice('Email sign-in added.')
-    reload()
+    setNotice(`Check ${email} for a link to confirm this address. It becomes a way to sign in once you open the link.`)
   }
 
   return (
