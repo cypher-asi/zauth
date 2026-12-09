@@ -1,12 +1,20 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Layout } from '@/components/Layout'
+import { OAuthButtons } from '@/components/OAuthButtons'
 import { loadVault, vaultSummary } from '@/session/storage'
 import { useSession } from '@/session/useSession'
 import { DeviceSignInForm } from './DeviceSignInForm'
 import { EmailSignInForm } from './EmailSignInForm'
+import { WalletSignInForm } from './WalletSignInForm'
 
-type Tab = 'device' | 'email'
+type Tab = 'device' | 'email' | 'wallet'
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'device', label: 'Keys on this device' },
+  { id: 'email', label: 'Email' },
+  { id: 'wallet', label: 'Wallet' },
+]
 
 export function SignIn() {
   const { session } = useSession()
@@ -24,15 +32,15 @@ export function SignIn() {
     <Layout narrow>
       <h1>Sign in</h1>
       <div className="tabs" role="tablist" aria-label="Sign-in method">
-        <button type="button" role="tab" className="tab" aria-selected={tab === 'device'} onClick={() => setTab('device')}>
-          Keys on this device
-        </button>
-        <button type="button" role="tab" className="tab" aria-selected={tab === 'email'} onClick={() => setTab('email')}>
-          Email
-        </button>
+        {TABS.map((t) => (
+          <button key={t.id} type="button" role="tab" className="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
       </div>
       <div role="tabpanel">
         {tab === 'email' && <EmailSignInForm onSignedIn={done} />}
+        {tab === 'wallet' && <WalletSignInForm onSignedIn={done} />}
         {tab === 'device' && vault && summary && <DeviceSignInForm vault={vault} summary={summary} onSignedIn={done} />}
         {tab === 'device' && !summary && (
           <div className="stack">
@@ -46,6 +54,12 @@ export function SignIn() {
           </div>
         )}
       </div>
+      <section className="divided" aria-labelledby="oauth-title">
+        <h2 id="oauth-title" className="small muted">
+          Or continue with
+        </h2>
+        <OAuthButtons purpose="signin" returnTo={from} />
+      </section>
       <p className="muted small">
         New to zid? <Link to="/signup">Create an account</Link>
         {summary && (
