@@ -12,6 +12,8 @@ import { isAccountId } from '@/lib/format'
 import { useDeviceSetup } from '@/lib/useDeviceSetup'
 import { useSession } from '@/session/useSession'
 import { JoinWaiting } from './JoinWaiting'
+import { Text } from '@cypher-asi/zui'
+import { PageTitle } from '@/components/PageTitle'
 
 /** Add this browser to an existing self-custody account. */
 export function Join() {
@@ -45,11 +47,11 @@ export function Join() {
   return (
     <Layout narrow>
       <form onSubmit={submit} noValidate>
-        <h1>Add this browser to your account</h1>
-        <p className="muted">
+        <PageTitle>Add this browser to your account</PageTitle>
+        <Text variant="muted">
           For accounts that keep their own keys. This browser makes its own key; another of your devices approves it.
           Your account ID is on the Account page of a signed-in device.
-        </p>
+        </Text>
         {error && <Alert kind="error">{error}</Alert>}
         <Field label="Account ID" required value={identityId} onChange={(e) => setIdentityId(e.target.value)} spellCheck={false} autoComplete="off" />
         <DeviceSetupFields setup={setup} />

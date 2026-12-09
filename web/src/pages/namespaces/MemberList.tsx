@@ -7,6 +7,7 @@ import { formatDate } from '@/lib/format'
 import { useAction } from '@/lib/hooks'
 import { assignableRoles, canManage, ROLE_LABELS } from '@/lib/namespaces'
 import { useSession } from '@/session/useSession'
+import { Code, Heading, Text } from '@cypher-asi/zui'
 
 interface MemberListProps {
   namespace: Namespace
@@ -43,7 +44,7 @@ export function MemberList({ namespace, members, role, me, onChanged, onLeft }: 
 
   return (
     <section className="card" aria-labelledby="members-title">
-      <h2 id="members-title">Members</h2>
+      <Heading level={2} id="members-title">Members</Heading>
       {error && <Alert kind="error">{error}</Alert>}
       {notice && <Alert kind="success">{notice}</Alert>}
       <ul className="list">
@@ -72,10 +73,10 @@ function MemberRow({ member, role, me, busy, onRole, onRemove }: MemberRowProps)
     <li>
       <div>
         <div className="row">
-          <code>{member.identity_id}</code>
+          <Code>{member.identity_id}</Code>
           {self && <span className="badge badge-accent">You</span>}
         </div>
-        <span className="muted small">Joined {formatDate(member.joined_at)}</span>
+        <Text as="span" variant="muted" size="sm">Joined {formatDate(member.joined_at)}</Text>
       </div>
       <div className="row">
         {manageable && roles.length > 1 ? (

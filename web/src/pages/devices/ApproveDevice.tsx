@@ -4,6 +4,7 @@ import type { EnrollmentSummary } from '@/crypto/types'
 import type { VaultSummary } from '@/session/storage'
 import { CheckCodeForm } from './CheckCodeForm'
 import { ConfirmApprovalForm } from './ConfirmApprovalForm'
+import { Heading } from '@cypher-asi/zui'
 
 interface ApproveDeviceProps {
   vault: string
@@ -29,7 +30,7 @@ export function ApproveDevice({ vault, summary, onApproved }: ApproveDeviceProps
 
   return (
     <section className="card" aria-labelledby="approve-title">
-      <h2 id="approve-title">Approve a new device</h2>
+      <Heading level={2} id="approve-title">Approve a new device</Heading>
       {approved && <Alert kind="success">“{approved}” was added. It can now sign in with its own passphrase.</Alert>}
       {pending ? (
         <ConfirmApprovalForm

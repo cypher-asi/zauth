@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { errorCode } from '@/api/client'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
@@ -10,6 +9,9 @@ import { useAction } from '@/lib/hooks'
 import { forgetLinkToken, linkToken } from '@/lib/linkToken'
 import { newSecretProblem } from '@/lib/newSecret'
 import { useSession } from '@/session/useSession'
+import { Text } from '@cypher-asi/zui'
+import { ButtonLink } from '@/components/ButtonLink'
+import { PageTitle } from '@/components/PageTitle'
 
 type View = { status: 'form'; token: string } | { status: 'invalid'; missing: boolean } | { status: 'done' }
 
@@ -26,7 +28,7 @@ export function ResetPassword() {
 
   return (
     <Layout narrow>
-      <h1>Choose a new password</h1>
+      <PageTitle>Choose a new password</PageTitle>
       {view.status === 'form' && (
         <ResetForm
           token={view.token}
@@ -77,7 +79,7 @@ function ResetForm({ token, onInvalid, onDone }: ResetFormProps) {
     <form onSubmit={submit} noValidate>
       {error && <Alert kind="error">{error}</Alert>}
       <NewSecretFields label="New password" value={password} onChange={setPassword} error={passwordError} />
-      <p className="muted small">Your password never leaves this browser. Every device will be signed out.</p>
+      <Text variant="muted" size="sm">Your password never leaves this browser. Every device will be signed out.</Text>
       <Button type="submit" block busy={busy} disabled={!password.secret}>
         {busy ? 'Saving…' : 'Save new password'}
       </Button>
@@ -93,9 +95,9 @@ function InvalidLink({ missing }: { missing: boolean }) {
           ? 'This link is incomplete. Open it again from the email, or ask for a new one.'
           : 'This link is invalid, has expired or was already used. Reset links work once, for 30 minutes.'}
       </Alert>
-      <Link to="/forgot-password" className="btn btn-primary">
+      <ButtonLink to="/forgot-password">
         Get a new reset link
-      </Link>
+      </ButtonLink>
     </div>
   )
 }
@@ -104,9 +106,9 @@ function Done() {
   return (
     <div className="stack">
       <Alert kind="success">Your password is changed. Every session of your account was signed out.</Alert>
-      <Link to="/signin" className="btn btn-primary">
+      <ButtonLink to="/signin">
         Sign in with your new password
-      </Link>
+      </ButtonLink>
     </div>
   )
 }

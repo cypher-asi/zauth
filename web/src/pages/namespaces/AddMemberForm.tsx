@@ -8,6 +8,7 @@ import { isAccountId } from '@/lib/format'
 import { useAction } from '@/lib/hooks'
 import { assignableRoles, ROLE_LABELS } from '@/lib/namespaces'
 import { useSession } from '@/session/useSession'
+import { Heading, Text } from '@cypher-asi/zui'
 
 interface AddMemberFormProps {
   namespace: Namespace
@@ -41,8 +42,8 @@ export function AddMemberForm({ namespace, role, onAdded }: AddMemberFormProps) 
 
   return (
     <form className="card" onSubmit={submit} noValidate aria-labelledby="add-member-title">
-      <h2 id="add-member-title">Add a member</h2>
-      <p className="muted small">Ask them for the account ID shown on their account page.</p>
+      <Heading level={2} id="add-member-title">Add a member</Heading>
+      <Text variant="muted" size="sm">Ask them for the account ID shown on their account page.</Text>
       {error && <Alert kind="error">{error}</Alert>}
       {added && <Alert kind="success">Member added.</Alert>}
       <Field

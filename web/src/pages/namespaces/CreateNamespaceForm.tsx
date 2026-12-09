@@ -6,6 +6,7 @@ import { Field } from '@/components/Field'
 import { useAction } from '@/lib/hooks'
 import { NAME_MAX, namespaceNameProblem } from '@/lib/namespaces'
 import { useSession } from '@/session/useSession'
+import { Heading } from '@cypher-asi/zui'
 
 export function CreateNamespaceForm({ onCreated }: { onCreated: () => void }) {
   const { call } = useSession()
@@ -29,7 +30,7 @@ export function CreateNamespaceForm({ onCreated }: { onCreated: () => void }) {
 
   return (
     <form className="card" onSubmit={submit} noValidate aria-labelledby="create-ns-title">
-      <h2 id="create-ns-title">Create a namespace</h2>
+      <Heading level={2} id="create-ns-title">Create a namespace</Heading>
       {error && <Alert kind="error">{error}</Alert>}
       {created && <Alert kind="success">Namespace “{created}” created. You are its owner.</Alert>}
       <Field

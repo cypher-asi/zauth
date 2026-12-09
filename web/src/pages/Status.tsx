@@ -5,6 +5,8 @@ import { formatDate } from '@/lib/format'
 import { useLoad } from '@/lib/hooks'
 import { decodeJwtClaims } from '@/lib/jwt'
 import { useSession } from '@/session/useSession'
+import { Code, Heading, Text } from '@cypher-asi/zui'
+import { PageTitle } from '@/components/PageTitle'
 
 /** Diagnostics: service health and, when signed in, the current token. */
 export function Status() {
@@ -13,9 +15,9 @@ export function Status() {
 
   return (
     <Layout>
-      <h1>Service status</h1>
+      <PageTitle>Service status</PageTitle>
       <section className="card" aria-labelledby="health-title">
-        <h2 id="health-title">Health</h2>
+        <Heading level={2} id="health-title">Health</Heading>
         <AsyncView state={health} onRetry={reloadHealth}>
           {([live, ready]) => (
             <dl className="facts">
@@ -34,10 +36,10 @@ export function Status() {
         </AsyncView>
       </section>
       <section className="card" aria-labelledby="jwks-title">
-        <h2 id="jwks-title">Token signing keys</h2>
-        <p className="muted small">
-          Published at <code>/.well-known/jwks.json</code> for services that verify zid access tokens.
-        </p>
+        <Heading level={2} id="jwks-title">Token signing keys</Heading>
+        <Text variant="muted" size="sm">
+          Published at <Code>/.well-known/jwks.json</Code> for services that verify zid access tokens.
+        </Text>
         <AsyncView state={jwks} onRetry={reloadJwks}>
           {(data) => <pre className="json">{JSON.stringify(data, null, 2)}</pre>}
         </AsyncView>
@@ -56,10 +58,10 @@ function TokenCard() {
   if (!session) return null
   return (
     <section className="card" aria-labelledby="token-title">
-      <h2 id="token-title">Current access token</h2>
-      <h3>Claims</h3>
+      <Heading level={2} id="token-title">Current access token</Heading>
+      <Heading level={3}>Claims</Heading>
       <pre className="json">{JSON.stringify(decodeJwtClaims(session.accessToken), null, 2)}</pre>
-      <h3>Server introspection</h3>
+      <Heading level={3}>Server introspection</Heading>
       <AsyncView state={state} onRetry={reload}>
         {(data) => <pre className="json">{JSON.stringify(data, null, 2)}</pre>}
       </AsyncView>
