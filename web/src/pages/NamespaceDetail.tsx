@@ -12,6 +12,8 @@ import { useSession } from '@/session/useSession'
 import { AddMemberForm } from './namespaces/AddMemberForm'
 import { MemberList } from './namespaces/MemberList'
 import { NamespaceSettings } from './namespaces/NamespaceSettings'
+import { Code, Heading, Text } from '@cypher-asi/zui'
+import { PageTitle } from '@/components/PageTitle'
 
 interface Loaded {
   namespace: Namespace
@@ -33,15 +35,15 @@ export function NamespaceDetail() {
 
   return (
     <Layout>
-      <p className="small">
+      <Text size="sm">
         <Link to="/account/namespaces">← All namespaces</Link>
-      </p>
+      </Text>
       <AsyncView state={state} onRetry={reload}>
         {({ namespace, members }) => {
           const role = roleOf(namespace, members, me)
           return (
             <>
-              <h1>{namespace.name}</h1>
+              <PageTitle>{namespace.name}</PageTitle>
               <NamespaceFacts namespace={namespace} role={role} />
               {members ? (
                 <>
@@ -49,7 +51,7 @@ export function NamespaceDetail() {
                   <AddMemberForm namespace={namespace} role={role} onAdded={reload} />
                 </>
               ) : (
-                <p className="muted">This namespace is deactivated. Its members can't be listed or changed until it is reactivated.</p>
+                <Text variant="muted">This namespace is deactivated. Its members can't be listed or changed until it is reactivated.</Text>
               )}
               {role === 'owner' && (
                 <NamespaceSettings
@@ -71,12 +73,12 @@ export function NamespaceDetail() {
 function NamespaceFacts({ namespace, role }: { namespace: Namespace; role: NamespaceRole | null }) {
   return (
     <section className="card" aria-labelledby="ns-facts-title">
-      <h2 id="ns-facts-title">Details</h2>
+      <Heading level={2} id="ns-facts-title">Details</Heading>
       <dl className="facts">
         <dt>Namespace ID</dt>
         <dd>
           <div className="row">
-            <code>{namespace.namespace_id}</code>
+            <Code>{namespace.namespace_id}</Code>
             <CopyButton value={namespace.namespace_id} />
           </div>
         </dd>

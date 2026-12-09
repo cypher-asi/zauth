@@ -9,6 +9,8 @@ import { recoverAccount } from '@/flows/account'
 import { isAccountId } from '@/lib/format'
 import { useAction } from '@/lib/hooks'
 import type { DeviceSetup } from '@/lib/useDeviceSetup'
+import { Text } from '@cypher-asi/zui'
+import { PageTitle } from '@/components/PageTitle'
 
 interface RecoverFormProps {
   setup: DeviceSetup
@@ -35,11 +37,11 @@ export function RecoverForm({ setup, onRecovered }: RecoverFormProps) {
 
   return (
     <form onSubmit={submit} noValidate>
-      <h1>Recover your account</h1>
-      <p className="muted">
+      <PageTitle>Recover your account</PageTitle>
+      <Text variant="muted">
         Use your account ID and at least three recovery phrases. This browser becomes your only device: every other
         device is removed from the account.
-      </p>
+      </Text>
       {error && <Alert kind="error">{error}</Alert>}
       <Field label="Account ID" required value={identityId} onChange={(e) => setIdentityId(e.target.value)} spellCheck={false} autoComplete="off" />
       <PhraseFields phrases={phrases} onChange={setPhrases} />

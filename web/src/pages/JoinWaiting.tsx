@@ -7,6 +7,8 @@ import { signInWithDevice } from '@/flows/account'
 import { ApiError } from '@/api/client'
 import { useAction } from '@/lib/hooks'
 import { useSession } from '@/session/useSession'
+import { Text } from '@cypher-asi/zui'
+import { PageTitle } from '@/components/PageTitle'
 
 interface JoinWaitingProps {
   prepared: PreparedEnrollment
@@ -38,7 +40,7 @@ export function JoinWaiting({ prepared, passphrase }: JoinWaitingProps) {
 
   return (
     <div>
-      <h1>Approve this browser</h1>
+      <PageTitle>Approve this browser</PageTitle>
       <ol>
         <li>On a device already signed in to your account, open zid and go to Devices.</li>
         <li>Choose “Approve a new device” and paste this code.</li>
@@ -55,9 +57,9 @@ export function JoinWaiting({ prepared, passphrase }: JoinWaitingProps) {
       <Button block busy={busy} onClick={trySignIn}>
         {busy ? 'Checking…' : 'I approved it, sign me in'}
       </Button>
-      <p className="muted small">
+      <Text variant="muted" size="sm">
         You can close this page; once approved, sign in on this browser with your device passphrase.
-      </p>
+      </Text>
     </div>
   )
 }

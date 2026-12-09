@@ -8,6 +8,8 @@ import { loadVault, vaultSummary } from '@/session/storage'
 import { useSession } from '@/session/useSession'
 import { ApproveDevice } from './devices/ApproveDevice'
 import { DeviceList } from './devices/DeviceList'
+import { Heading, Text } from '@cypher-asi/zui'
+import { PageTitle } from '@/components/PageTitle'
 
 export function Devices() {
   const { call, session } = useSession()
@@ -19,19 +21,19 @@ export function Devices() {
 
   return (
     <Layout>
-      <h1>Devices</h1>
-      <p className="muted">Devices that can sign in to your account. Remove any you no longer use or don't recognise.</p>
+      <PageTitle>Devices</PageTitle>
+      <Text variant="muted">Devices that can sign in to your account. Remove any you no longer use or don't recognise.</Text>
       <DeviceList state={state} reload={reload} />
       {ownsVault ? (
         <ApproveDevice vault={vault} summary={summary} onApproved={reload} />
       ) : (
         <section className="card">
-          <h2>Add a device</h2>
-          <p className="muted">
+          <Heading level={2}>Add a device</Heading>
+          <Text variant="muted">
             Adding devices with their own keys needs an account that keeps its own keys, approved from a browser that
             holds them. Accounts managed by zid sign in on any device with email and password. To move a self-custody
             account onto this browser, use <Link to="/recover">recovery phrases</Link>.
-          </p>
+          </Text>
         </section>
       )}
     </Layout>

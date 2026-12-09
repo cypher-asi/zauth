@@ -4,6 +4,7 @@ import { getMyIdentity, getTier } from '@/api/zid'
 import { formatDate, tierLabel } from '@/lib/format'
 import { useLoad } from '@/lib/hooks'
 import { useSession } from '@/session/useSession'
+import { Code, Heading } from '@cypher-asi/zui'
 
 const STATUS_LABELS: Record<string, string> = {
   active: 'Active',
@@ -18,14 +19,14 @@ export function Overview() {
 
   return (
     <section className="card" aria-labelledby="overview-title">
-      <h2 id="overview-title">Account</h2>
+      <Heading level={2} id="overview-title">Account</Heading>
       <AsyncView state={state} onRetry={reload}>
         {([identity, tier]) => (
           <dl className="facts">
             <dt>Account ID</dt>
             <dd>
               <div className="row">
-                <code>{identity.identity_id}</code>
+                <Code>{identity.identity_id}</Code>
                 <CopyButton value={identity.identity_id} />
               </div>
             </dd>

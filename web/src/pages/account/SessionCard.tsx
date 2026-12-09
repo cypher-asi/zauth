@@ -4,6 +4,7 @@ import { Button } from '@/components/Button'
 import { formatDate } from '@/lib/format'
 import { useAction } from '@/lib/hooks'
 import { useSession } from '@/session/useSession'
+import { Heading } from '@cypher-asi/zui'
 
 const METHOD_LABELS = {
   device: 'keys on this device',
@@ -34,7 +35,7 @@ export function SessionCard() {
 
   return (
     <section className="card" aria-labelledby="session-title">
-      <h2 id="session-title">Session</h2>
+      <Heading level={2} id="session-title">Session</Heading>
       <p>
         Signed in with {METHOD_LABELS[session.method]}. Access renews automatically; it is valid until{' '}
         {formatDate(new Date(session.expiresAt).toISOString())} unless renewed.
