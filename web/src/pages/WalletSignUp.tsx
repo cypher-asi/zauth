@@ -6,6 +6,8 @@ import { signUpWithWallet } from '@/flows/wallet'
 import { hasWallet } from '@/lib/ethereum'
 import { useAction } from '@/lib/hooks'
 import { useSession } from '@/session/useSession'
+import { Text } from '@cypher-asi/zui'
+import { PageTitle } from '@/components/PageTitle'
 
 export function WalletSignUp({ onBack }: { onBack: () => void }) {
   const { signIn } = useSession()
@@ -22,11 +24,11 @@ export function WalletSignUp({ onBack }: { onBack: () => void }) {
 
   return (
     <div>
-      <h1>Create an account with a wallet</h1>
-      <p className="muted">
+      <PageTitle>Create an account with a wallet</PageTitle>
+      <Text variant="muted">
         zid keeps your account keys for you; you sign in by signing a message with your Ethereum wallet. Signing is
         free and sends no transaction.
-      </p>
+      </Text>
       {error && <Alert kind="error">{error}</Alert>}
       {!available && (
         <Alert kind="info">No browser wallet found. Install a wallet extension such as MetaMask, then reload this page.</Alert>

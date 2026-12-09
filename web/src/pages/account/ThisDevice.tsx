@@ -3,6 +3,7 @@ import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
 import type { VaultSummary } from '@/session/storage'
 import { ChangePassphraseForm } from './ChangePassphraseForm'
+import { Heading } from '@cypher-asi/zui'
 
 interface ThisDeviceProps {
   summary: VaultSummary
@@ -21,7 +22,7 @@ export function ThisDevice({ summary }: ThisDeviceProps) {
   return (
     <section className="card" aria-labelledby="device-title">
       <div className="card-header">
-        <h2 id="device-title">This browser</h2>
+        <Heading level={2} id="device-title">This browser</Heading>
         {!changing && (
           <Button variant="secondary" onClick={() => setChanging(true)}>
             Change passphrase

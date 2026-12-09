@@ -7,6 +7,7 @@ import { addEmailSignIn } from '@/flows/account'
 import { useAction } from '@/lib/hooks'
 import { newSecretProblem } from '@/lib/newSecret'
 import { useSession } from '@/session/useSession'
+import { Heading } from '@cypher-asi/zui'
 
 interface AddEmailFormProps {
   /** Called with the address the confirmation link was sent to. */
@@ -33,7 +34,7 @@ export function AddEmailForm({ onAdded, onCancel }: AddEmailFormProps) {
 
   return (
     <form onSubmit={submit} noValidate className="card">
-      <h3>Add email sign-in</h3>
+      <Heading level={3}>Add email sign-in</Heading>
       <ActionError error={error} code={errorCode} />
       <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
       <NewSecretFields label="Password" value={password} onChange={setPassword} error={passwordError} />

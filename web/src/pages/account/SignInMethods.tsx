@@ -10,6 +10,7 @@ import { useAction, useLoad } from '@/lib/hooks'
 import { useSession } from '@/session/useSession'
 import { AddEmailForm } from './AddEmailForm'
 import { LinkWalletButton } from './LinkWalletButton'
+import { Heading, Text } from '@cypher-asi/zui'
 
 /**
  * Sign-in methods. What the server supports today decides what is shown:
@@ -35,7 +36,7 @@ export function SignInMethods() {
   return (
     <section className="card" aria-labelledby="methods-title">
       <div className="card-header">
-        <h2 id="methods-title">Sign-in methods</h2>
+        <Heading level={2} id="methods-title">Sign-in methods</Heading>
         {!adding && (
           <Button variant="secondary" onClick={() => setAdding(true)}>
             Add email
@@ -44,16 +45,16 @@ export function SignInMethods() {
       </div>
       {notice && <Alert kind="success">{notice}</Alert>}
       {adding && <AddEmailForm onAdded={onEmailAdded} onCancel={() => setAdding(false)} />}
-      <h3>Connected accounts</h3>
+      <Heading level={3}>Connected accounts</Heading>
       <AsyncView state={state} onRetry={reload}>
         {(credentials) => <CredentialList credentials={credentials} onRemoved={reload} />}
       </AsyncView>
       <div className="divided">
-        <h3>Link another way to sign in</h3>
+        <Heading level={3}>Link another way to sign in</Heading>
         <OAuthButtons purpose="link" />
         <LinkWalletButton onLinked={(address) => setNotice(`Wallet ${address} linked. It can now sign in to this account.`)} />
       </div>
-      <p className="muted small">Email addresses and wallets you add can sign in, but are not listed here yet.</p>
+      <Text variant="muted" size="sm">Email addresses and wallets you add can sign in, but are not listed here yet.</Text>
     </section>
   )
 }
@@ -69,7 +70,7 @@ function CredentialList({ credentials, onRemoved }: { credentials: Credential[];
     onRemoved()
   }
 
-  if (credentials.length === 0) return <p className="muted">No connected accounts yet.</p>
+  if (credentials.length === 0) return <Text variant="muted">No connected accounts yet.</Text>
   return (
     <>
       {error && <Alert kind="error">{error}</Alert>}
@@ -83,7 +84,7 @@ function CredentialList({ credentials, onRemoved }: { credentials: Credential[];
                   <strong>{c.method_type === 'oauth' ? providerName(c.method_id) : c.method_id}</strong>
                   {!c.verified && <span className="badge badge-danger">Unlinked</span>}
                 </div>
-                <span className="muted small">Linked {formatDate(c.created_at)}</span>
+                <Text as="span" variant="muted" size="sm">Linked {formatDate(c.created_at)}</Text>
               </div>
               {provider && c.verified && (
                 <Button variant="danger" busy={busy} onClick={() => remove(c, provider)}>

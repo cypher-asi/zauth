@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { errorCode, errorMessage } from '@/api/client'
 import { ActionError } from '@/components/ActionError'
 import { Layout } from '@/components/Layout'
@@ -8,6 +8,8 @@ import { completeOAuthLink, completeOAuthSignIn } from '@/flows/oauth'
 import { providerName } from '@/lib/format'
 import { checkOAuthCallback, takePendingOAuth } from '@/lib/oauthState'
 import { useSession } from '@/session/useSession'
+import { ButtonLink } from '@/components/ButtonLink'
+import { PageTitle } from '@/components/PageTitle'
 
 type View =
   | { status: 'working' }
@@ -24,15 +26,15 @@ export function OAuthCallback() {
 
   return (
     <Layout narrow>
-      <h1>Continuing with {providerName(provider ?? '')}</h1>
+      <PageTitle>Continuing with {providerName(provider ?? '')}</PageTitle>
       {view.status === 'working' ? (
         <Loading label="Finishing up…" />
       ) : (
         <>
           <ActionError error={view.error} code={view.code} />
-          <Link to={view.purpose === 'link' ? '/account' : '/signin'} className="btn btn-secondary">
+          <ButtonLink to={view.purpose === 'link' ? '/account' : '/signin'} variant="secondary">
             {view.purpose === 'link' ? 'Back to your account' : 'Back to sign in'}
-          </Link>
+          </ButtonLink>
         </>
       )}
     </Layout>

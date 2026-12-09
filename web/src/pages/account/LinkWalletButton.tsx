@@ -6,6 +6,7 @@ import { hasWallet } from '@/lib/ethereum'
 import { shortId } from '@/lib/format'
 import { useAction } from '@/lib/hooks'
 import { useSession } from '@/session/useSession'
+import { Text } from '@cypher-asi/zui'
 
 export function LinkWalletButton({ onLinked }: { onLinked: (address: string) => void }) {
   const { call } = useSession()
@@ -23,7 +24,7 @@ export function LinkWalletButton({ onLinked }: { onLinked: (address: string) => 
       <Button variant="secondary" block busy={busy} disabled={!available} onClick={link}>
         {busy ? 'Waiting for your wallet…' : 'Link Ethereum wallet'}
       </Button>
-      {!available && <p className="muted small">To link a wallet, install a wallet extension such as MetaMask.</p>}
+      {!available && <Text variant="muted" size="sm">To link a wallet, install a wallet extension such as MetaMask.</Text>}
     </div>
   )
 }

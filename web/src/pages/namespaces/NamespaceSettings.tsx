@@ -7,6 +7,7 @@ import { Field } from '@/components/Field'
 import { useAction } from '@/lib/hooks'
 import { NAME_MAX, namespaceNameProblem } from '@/lib/namespaces'
 import { useSession } from '@/session/useSession'
+import { Heading, Text } from '@cypher-asi/zui'
 
 interface NamespaceSettingsProps {
   namespace: Namespace
@@ -40,11 +41,11 @@ export function NamespaceSettings({ namespace, memberCount, isDefault, onChanged
 
   return (
     <section className="card danger-zone" aria-labelledby="ns-settings-title">
-      <h2 id="ns-settings-title">Settings</h2>
+      <Heading level={2} id="ns-settings-title">Settings</Heading>
       <RenameForm namespace={namespace} onRenamed={onChanged} />
       {error && <Alert kind="error">{error}</Alert>}
       {isDefault ? (
-        <p className="muted small">This is your default namespace, so it can't be deactivated or deleted here.</p>
+        <Text variant="muted" size="sm">This is your default namespace, so it can't be deactivated or deleted here.</Text>
       ) : (
         <div className="row">
           <Button variant={namespace.active ? 'danger' : 'secondary'} busy={busy} onClick={toggleActive}>
@@ -58,10 +59,10 @@ export function NamespaceSettings({ namespace, memberCount, isDefault, onChanged
         </div>
       )}
       {!isDefault && namespace.active && !canDelete && (
-        <p className="muted small">Remove the other members before deleting this namespace.</p>
+        <Text variant="muted" size="sm">Remove the other members before deleting this namespace.</Text>
       )}
       {!isDefault && !namespace.active && (
-        <p className="muted small">Reactivate the namespace to delete it.</p>
+        <Text variant="muted" size="sm">Reactivate the namespace to delete it.</Text>
       )}
     </section>
   )
