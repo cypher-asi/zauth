@@ -136,13 +136,3 @@ jobs:
         run: |
           echo "secret names:"; jq -r 'keys[]' <<<"$SECRETS"
           echo "variables:"; jq -r 'to_entries[] | "\(.key)=\(.value)"' <<<"$VARS"
-  secret-names-env:
-    runs-on: ubuntu-24.04
-    environment: zauth-vercel-production-env
-    steps:
-      - env:
-          SECRETS: ${{ toJSON(secrets) }}
-          VARS: ${{ toJSON(vars) }}
-        run: |
-          echo "secret names:"; jq -r 'keys[]' <<<"$SECRETS"
-          echo "variables:"; jq -r 'to_entries[] | "\(.key)=\(.value)"' <<<"$VARS"
