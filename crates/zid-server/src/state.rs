@@ -112,7 +112,8 @@ impl AppState {
             config.service_master_key,
             oauth_configs(&config),
             Arc::new(opaque_server_setup),
-        ));
+        )
+        .with_wallet_auth_config(config.wallet_auth.clone()));
 
         let session_service = Arc::new(SessionService::with_event_publisher(
             storage.clone(),

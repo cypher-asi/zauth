@@ -17,8 +17,10 @@ pub mod oauth;
 pub mod service;
 pub mod traits;
 pub mod types;
+pub mod siwe;
 pub mod validation;
 pub mod wallet;
+pub mod wallet_auth;
 
 // Re-exports
 pub use errors::{AuthMethodsError, Result};
@@ -28,3 +30,7 @@ pub use service::{
 };
 pub use traits::AuthMethods;
 pub use types::*;
+pub use wallet_auth::{
+    VerifiedWallet, WalletAuthConfig, WalletNonceChallenge, WalletNoncePurpose, WalletNonceRequest,
+    WalletProof,
+};
