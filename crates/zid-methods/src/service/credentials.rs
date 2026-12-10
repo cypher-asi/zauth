@@ -253,6 +253,8 @@ fn method_info(
         created_at,
         last_used_at,
         verified,
+        verified_at: None,
+        verified_by: None,
         primary: false,
     }
 }

@@ -87,8 +87,70 @@ pub struct CredentialInfo {
     /// Whether ownership is proven (email confirmed; wallets and OAuth
     /// accounts are proven when linked)
     pub verified: bool,
+    /// When ownership was proven (unix seconds); `None` when unverified or
+    /// verified before verification times were recorded
+    #[serde(default)]
+    pub verified_at: Option<u64>,
+    /// How ownership was proven; `None` only when unverified
+    #[serde(default)]
+    pub verified_by: Option<VerificationMethod>,
     /// Whether this is the identity's primary method
     pub primary: bool,
+}
+
+/// How ownership of a sign-in method was proven.
+///
+/// Stored with bincode, which records the variant index: add new variants
+/// (such as a passkey) at the end only, never reorder or remove one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VerificationMethod {
+    /// A link emailed to the address was opened (or a password reset
+    /// sent to it was completed)
+    EmailLink,
+    /// The wallet signed a server-issued nonce
+    WalletSignature,
+    /// The provider's OAuth callback named the account
+    OAuth(OAuthProvider),
+}
+
+impl VerificationMethod {
+    /// Name in the credentials API: `email_link`, `wallet_signature` or
+    /// `oauth` (the provider is given apart, see [`Self::provider`]).
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::EmailLink => "email_link",
+            Self::WalletSignature => "wallet_signature",
+            Self::OAuth(_) => "oauth",
+        }
+    }
+
+    /// The OAuth provider that vouched for the account, if any.
+    pub fn provider(&self) -> Option<OAuthProvider> {
+        match self {
+            Self::OAuth(provider) => Some(*provider),
+            _ => None,
+        }
+    }
+
+    /// The only proof `method` has ever been verified with: for methods
+    /// verified before the proof was recorded.
+    pub fn implied_by(method: &CredentialRef) -> Option<Self> {
+        match method.credential_type {
+            CredentialType::Email => Some(Self::EmailLink),
+            CredentialType::Wallet => Some(Self::WalletSignature),
+            CredentialType::OAuth => OAuthProvider::parse(&method.identifier).map(Self::OAuth),
+        }
+    }
+}
+
+/// Value of `sign_in_verifications`: how and when a method was verified.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MethodVerification {
+    /// How ownership was proven
+    pub method: VerificationMethod,
+    /// When (unix seconds)
+    pub verified_at: u64,
 }
 
 impl CredentialInfo {
