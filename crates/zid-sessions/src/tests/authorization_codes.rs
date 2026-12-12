@@ -12,7 +12,7 @@ use zid_storage::{column_families::CF_OAUTH_AUTHORIZATION_CODES, EncryptedStorag
 
 const CLIENT: &str = "zpay-operator";
 const REDIRECT: &str = "https://zpay.zero.tech/operator/api/sign-in/callback";
-const AUDIENCE: &str = "z-billing";
+const AUDIENCE: &str = "zpay";
 const VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 

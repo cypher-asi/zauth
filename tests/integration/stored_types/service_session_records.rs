@@ -14,7 +14,7 @@ async fn service_session_records() {
     let session_id = Uuid::new_v4();
     let record = ServiceSessionRecord {
         identity_id: Uuid::new_v4(),
-        audience: "z-billing-marker".to_string(),
+        audience: "zpay-marker".to_string(),
         created_at: 1_700_000_000,
         expires_at: 1_702_592_000,
     };

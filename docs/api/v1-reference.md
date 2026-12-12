@@ -1035,7 +1035,7 @@ Authenticate using a machine key by responding to a challenge.
 | `challenge_id` | UUID | Yes | Challenge ID from `/v1/auth/challenge` |
 | `machine_id` | UUID | Yes | Machine performing authentication |
 | `signature` | string | Yes | Hybrid signature of challenge (Ed25519 + ML-DSA-65, hex-encoded) |
-| `audience` | string | No | Only for a registered service client (`SERVICE_CLIENTS`): its audience, e.g. `z-billing`. The tokens of the session (and of its refreshes) then carry that audience alone, no capabilities, and live at most 900 s. 403 `FORBIDDEN` if the identity is not registered for it, and for a registered service that omits it. See [service-clients.md](../integration/service-clients.md) |
+| `audience` | string | No | Only for a registered service client (`SERVICE_CLIENTS`): its audience, e.g. `zpay`. The tokens of the session (and of its refreshes) then carry that audience alone, no capabilities, and live at most 900 s. 403 `FORBIDDEN` if the identity is not registered for it, and for a registered service that omits it. See [service-clients.md](../integration/service-clients.md) |
 
 **Response (200 OK):**
 
@@ -1328,7 +1328,7 @@ Revoke an OAuth credential from the authenticated identity.
 
 ## OAuth Authorization Server
 
-zauth as an OAuth 2.0 authorization server (RFC 6749 authorization code grant, RFC 7636 PKCE with `S256` only, public clients without a secret) for the zero.tech apps registered in `OAUTH_CLIENTS`. The default registry holds `zpay-operator` (audience `z-billing`); `OAUTH_CLIENTS=none` turns these routes off. The browser starts at the web page `GET /oauth/authorize`, which calls the two routes below; the app's server then calls the token route. Every answer here carries `Cache-Control: no-store`, and errors use the RFC 6749 shape `{error, error_description}` instead of the `{"error": {"code", ...}}` shape of the rest of the API. See [oauth-clients.md](../integration/oauth-clients.md) for the flow and security choices.
+zauth as an OAuth 2.0 authorization server (RFC 6749 authorization code grant, RFC 7636 PKCE with `S256` only, public clients without a secret) for the zero.tech apps registered in `OAUTH_CLIENTS`. The default registry holds `zpay-operator` (audience `zpay`); `OAUTH_CLIENTS=none` turns these routes off. The browser starts at the web page `GET /oauth/authorize`, which calls the two routes below; the app's server then calls the token route. Every answer here carries `Cache-Control: no-store`, and errors use the RFC 6749 shape `{error, error_description}` instead of the `{"error": {"code", ...}}` shape of the rest of the API. See [oauth-clients.md](../integration/oauth-clients.md) for the flow and security choices.
 
 The six authorize parameters are `response_type` (`code`), `client_id`, `redirect_uri` (must equal a registered URI byte for byte), `state` (at most 512 characters), `code_challenge` and `code_challenge_method` (`S256`).
 
@@ -1630,7 +1630,7 @@ Introspect a token to validate it and retrieve claims.
 
 **Note:** If `operation_type` is provided and the token lacks the required capability, `active` will be `false` even if the token is otherwise valid.
 
-**App and service tokens:** this is the only route that accepts tokens of an audience other than `JWT_AUDIENCE`: an OAuth client's token from [`POST /v1/oauth/token`](#post-v1oauthtoken) and a registered service's token from [`POST /v1/auth/login/machine`](#post-v1authloginmachine) with `audience` (e.g. aura-gateway's `z-billing` token). Every other route refuses them. The caller sends the token both as the bearer and as `token`, and gets `{"active": true, "identity_id": ...}` while the session is live and, for a service, while its `SERVICE_CLIENTS` entry is present and not disabled; such tokens carry no capabilities. Once the session is revoked or expired, the machine revoked, the identity frozen or the service disabled, the token is no longer active (401 when it is the bearer). Registered services are not counted against the per-identity request limit (1000 per hour) on this route; the per-IP limit still applies. See [service-clients.md](../integration/service-clients.md).
+**App and service tokens:** this is the only route that accepts tokens of an audience other than `JWT_AUDIENCE`: an OAuth client's token from [`POST /v1/oauth/token`](#post-v1oauthtoken) and a registered service's token from [`POST /v1/auth/login/machine`](#post-v1authloginmachine) with `audience` (e.g. aura-gateway's `zpay` token). Every other route refuses them. The caller sends the token both as the bearer and as `token`, and gets `{"active": true, "identity_id": ...}` while the session is live and, for a service, while its `SERVICE_CLIENTS` entry is present and not disabled; such tokens carry no capabilities. Once the session is revoked or expired, the machine revoked, the identity frozen or the service disabled, the token is no longer active (401 when it is the bearer). Registered services are not counted against the per-identity request limit (1000 per hour) on this route; the per-IP limit still applies. See [service-clients.md](../integration/service-clients.md).
 
 **Errors:**
 

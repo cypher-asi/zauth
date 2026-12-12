@@ -15,7 +15,7 @@ async fn authorization_code_records() {
         client_id: "zpay-operator".to_string(),
         redirect_uri: "https://zpay.zero.tech/operator/api/sign-in/callback".to_string(),
         code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM".to_string(),
-        audience: "z-billing".to_string(),
+        audience: "zpay".to_string(),
         session_id: Uuid::new_v4(),
         identity_id: Uuid::new_v4(),
         created_at: 1_700_000_000,

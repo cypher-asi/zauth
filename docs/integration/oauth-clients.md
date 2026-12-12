@@ -8,7 +8,7 @@ a short-lived access token issued for that app alone.
 
 The first and only registered app is **zpay's operator console**
 (`https://zpay.zero.tech/operator`), client `zpay-operator`, audience
-`z-billing`.
+`zpay`.
 
 It follows RFC 6749 (authorization code grant) and RFC 7636 (PKCE, S256
 only), for public clients: no client secret.
@@ -27,7 +27,7 @@ sequenceDiagram
   A-->>B: {redirect_to: redirect_uri?code&state}
   B->>Z: GET /operator/api/sign-in/callback?code&state
   Z->>A: POST /v1/oauth/token (form: grant_type, code, redirect_uri, client_id, code_verifier)
-  A-->>Z: {access_token (aud z-billing, <= 900 s), token_type: Bearer, expires_in}
+  A-->>Z: {access_token (aud zpay, <= 900 s), token_type: Bearer, expires_in}
   Z->>A: POST /v1/auth/introspect (on each request: is the session still active?)
 ```
 
@@ -65,7 +65,7 @@ The same query. No authentication.
 `Authorization: Bearer <the user's zauth access token>`, JSON body with the
 same six parameters. The check is repeated. On success, 200
 `{redirect_to}`: the redirect URI with `code` and `state`. 401 without a live
-zauth session. A token issued to an app (`z-billing`) cannot approve.
+zauth session. A token issued to an app (`zpay`) cannot approve.
 
 ### `POST /v1/oauth/token`
 
@@ -130,17 +130,17 @@ or the device removed, the token is refused (401).
 ## Configuration
 
 zauth: nothing to set for zpay; the default registry has `zpay-operator`.
-`JWT_AUDIENCE` must not be `z-billing` (startup fails if it is). No database
+`JWT_AUDIENCE` must not be `zpay` (startup fails if it is). No database
 migration: codes live in the existing `zid_kv` table. To change the registry,
 set `OAUTH_CLIENTS`:
 
 ```
-OAUTH_CLIENTS='[{"client_id":"zpay-operator","name":"zpay operator console","redirect_uris":["https://zpay.zero.tech/operator/api/sign-in/callback"],"audience":"z-billing"}]'
+OAUTH_CLIENTS='[{"client_id":"zpay-operator","name":"zpay operator console","redirect_uris":["https://zpay.zero.tech/operator/api/sign-in/callback"],"audience":"zpay"}]'
 ```
 
 `OAUTH_CLIENTS=none` turns the authorization server off.
 
-zpay (billing service):
+zpay:
 
 | Variable | Value |
 |---|---|
@@ -150,4 +150,4 @@ zpay (billing service):
 | `ZERO_SIGN_IN_TOKEN_URL` | unset (defaults to `AUTH_BASE_URL/v1/oauth/token`) |
 | `AUTH_BASE_URL` | `https://zauth.zero.tech` |
 | `AUTH_ISSUER` | zauth's `JWT_ISSUER` (default `https://zid.zero.tech`) |
-| `AUTH_AUDIENCE` | `z-billing` |
+| `AUTH_AUDIENCE` | `zpay` |
