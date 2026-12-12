@@ -54,6 +54,12 @@ pub enum EmailTokenPurpose {
     /// already has an account. It redeems for nothing and its email carries
     /// no link; the record only paces repeated notices.
     AccountExists,
+    /// Notice sent instead of [`Self::ResetPassword`] to an address with no
+    /// email+password sign-in (no account, or one that signs in only with
+    /// OAuth or a wallet), saying how to sign in instead. Like
+    /// [`Self::AccountExists`] it carries no link; the record only paces
+    /// repeated notices.
+    NoPasswordNotice,
 }
 
 impl EmailTokenPurpose {
@@ -65,6 +71,7 @@ impl EmailTokenPurpose {
             Self::ResetPassword => "reset_password",
             Self::CompleteSignUp => "complete_sign_up",
             Self::AccountExists => "account_exists",
+            Self::NoPasswordNotice => "no_password_notice",
         }
     }
 
@@ -75,7 +82,7 @@ impl EmailTokenPurpose {
         match self {
             Self::VerifySignUp | Self::AttachEmail | Self::CompleteSignUp => VERIFY_TOKEN_TTL_SECS,
             Self::ResetPassword => RESET_TOKEN_TTL_SECS,
-            Self::AccountExists => EMAIL_TOKEN_COOLDOWN_SECS,
+            Self::AccountExists | Self::NoPasswordNotice => EMAIL_TOKEN_COOLDOWN_SECS,
         }
     }
 }
@@ -213,5 +220,6 @@ mod tests {
         assert_eq!(index(EmailTokenPurpose::VerifySignUp), vec![0, 0, 0, 0]);
         assert_eq!(index(EmailTokenPurpose::ResetPassword), vec![2, 0, 0, 0]);
         assert_eq!(index(EmailTokenPurpose::AccountExists), vec![4, 0, 0, 0]);
+        assert_eq!(index(EmailTokenPurpose::NoPasswordNotice), vec![5, 0, 0, 0]);
     }
 }

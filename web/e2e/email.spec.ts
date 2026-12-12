@@ -100,7 +100,7 @@ test('forgot password: reset by email, then sign in with the new password', asyn
   await page.getByRole('link', { name: 'Forgot your password?' }).click()
   await expect(page.getByLabel('Email', { exact: true })).toHaveValue(email)
   await page.getByRole('button', { name: 'Email me a reset link' }).click()
-  await expect(page.getByText(`If an account signs in with ${email}`)).toBeVisible()
+  await expect(page.getByText(`We've sent an email to ${email}`)).toBeVisible()
 
   const link = await emailedLink(email, 'reset-password')
   await page.goto(link)

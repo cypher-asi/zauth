@@ -11,6 +11,7 @@ use zid_storage::column_families::{
 };
 use zid_storage::{traits::BatchExt, Storage};
 
+use super::email_skip::{log_no_email, NoEmailReason};
 use super::AuthMethodsService;
 
 /// What to issue: purpose, recipient, identity and, for an attachment, the
@@ -55,16 +56,17 @@ where
             .get(CF_EMAIL_TOKENS_BY_ADDRESS, &active_key)
             .await?;
         if previous.as_ref().is_some_and(|p| in_cooldown(p, now)) {
-            debug!(purpose = purpose.as_str(), "Email token cooldown");
+            log_no_email(purpose, NoEmailReason::Cooldown, request.email);
             return Ok(None);
         }
         let token = generate_token();
         let hash = token_hash(&token);
         if !self.pace_address(purpose, request.email, hash, now).await? {
-            debug!(purpose = purpose.as_str(), "Email token cooldown (address)");
+            log_no_email(purpose, NoEmailReason::Cooldown, request.email);
             return Ok(None);
         }
         if !self.admit_daily_email(purpose, request.email, now).await? {
+            log_no_email(purpose, NoEmailReason::DailyCap, request.email);
             return Ok(None);
         }
         let record = new_token_record(request, now);
@@ -73,7 +75,7 @@ where
             .claim_active_slot(&active_key, previous.as_ref(), hash, now)
             .await?;
         if !claimed {
-            debug!(purpose = purpose.as_str(), "Email token cooldown (raced)");
+            log_no_email(purpose, NoEmailReason::Raced, &record.email);
             self.forget_token(purpose, identity_id, hash).await?;
             return Ok(None);
         }
@@ -149,10 +151,7 @@ where
             .await;
         match admission {
             Ok(IpAdmission::Allowed { .. }) => Ok(true),
-            Ok(IpAdmission::Limited { .. }) | Err(PolicyError::RateLimitExceeded(_)) => {
-                debug!(purpose = purpose.as_str(), "Daily email cap reached");
-                Ok(false)
-            }
+            Ok(IpAdmission::Limited { .. }) | Err(PolicyError::RateLimitExceeded(_)) => Ok(false),
             Err(e) => Err(AuthMethodsError::Policy(e)),
         }
     }

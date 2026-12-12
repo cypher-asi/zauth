@@ -22,7 +22,7 @@ export function ForgotPassword() {
         busyLabel="Sending…"
         send={requestPasswordReset}
         sentMessage={(email) =>
-          `If an account signs in with ${email}, we've emailed it a link to reset the password. The link works once, for 30 minutes.`
+          `We've sent an email to ${email}. If this address signs in with a password, it has a link to reset it that works once, for 30 minutes. If it doesn't, the email explains how to sign in instead. Nothing there? Check your spam folder.`
         }
       />
       <Text variant="muted" size="sm">
