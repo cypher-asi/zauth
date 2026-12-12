@@ -24,6 +24,7 @@ use zid_storage::column_families::{CF_AUTH_LINKS, CF_AUTH_LINKS_BY_METHOD};
 use zid_storage::{traits::BatchExt, Storage};
 
 use super::email_index::stage_attached_email;
+use super::email_skip::{log_no_email, NoEmailReason};
 use super::email_tokens::{RedeemableToken, TokenRequest};
 use super::identity_creation::{
     auth_link_key, commit_sign_up, normalize_email, stage_auth_link, SignUpLink,
@@ -85,12 +86,20 @@ where
         let email = normalize_email(email);
         let credential: Option<EmailCredential> =
             self.storage.get(CF_AUTH_CREDENTIALS, &email).await?;
+        let purpose = EmailTokenPurpose::VerifySignUp;
         match credential {
             Some(credential) if !credential.email_verified => {
                 self.start_email_verification(credential.identity_id, &email)
                     .await
             }
-            _ => Ok(None),
+            Some(_) => {
+                log_no_email(purpose, NoEmailReason::AlreadyVerified, &email);
+                Ok(None)
+            }
+            None => {
+                log_no_email(purpose, NoEmailReason::NoPasswordSignIn, &email);
+                Ok(None)
+            }
         }
     }
 
@@ -176,7 +185,8 @@ where
         let email = normalize_email(&request.email);
         let opaque_record = self.opaque_register_finish(&request.registration_upload)?;
         if self.email_is_claimed(&email).await? {
-            info!(identity_id = %identity_id, "Address already claimed; no verification email");
+            let purpose = EmailTokenPurpose::AttachEmail;
+            log_no_email(purpose, NoEmailReason::AddressClaimed, &email);
             return Ok(None);
         }
         self.issue_email_token(TokenRequest {

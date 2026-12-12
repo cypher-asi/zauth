@@ -75,6 +75,8 @@ zid-storage = { path = "../zid-storage", default-features = false, features = ["
 tempfile = { workspace = true }
 # Stored-encoding checks of persisted enums (storage writes bincode).
 bincode = { workspace = true }
+# Captures log lines in tests (why no email was sent; no addresses).
+tracing-subscriber = { workspace = true }
 
 [lib]
 name = "zid_methods"

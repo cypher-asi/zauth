@@ -1,6 +1,7 @@
 pub mod config;
 pub mod deployment;
 pub mod email;
+pub mod logging;
 pub mod oauth_clients;
 pub mod service_clients;
 pub mod state;

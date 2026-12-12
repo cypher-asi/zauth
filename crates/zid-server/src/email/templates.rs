@@ -1,5 +1,5 @@
-//! Text of the verification, sign-up, account-exists and password-reset
-//! emails.
+//! Text of the verification, sign-up, account-exists, password-reset and
+//! no-password emails.
 
 use zid_methods::{EmailTokenPurpose, IssuedEmailToken};
 
@@ -19,6 +19,7 @@ fn validity(issued: &IssuedEmailToken) -> String {
 pub(super) fn compose(issued: &IssuedEmailToken, app_base_url: &str) -> EmailMessage {
     let (path, subject, action, ignore) = match issued.purpose {
         EmailTokenPurpose::AccountExists => return account_exists(issued, app_base_url),
+        EmailTokenPurpose::NoPasswordNotice => return no_password_notice(issued, app_base_url),
         EmailTokenPurpose::VerifySignUp | EmailTokenPurpose::AttachEmail => (
             "verify-email",
             "Verify your email address",
@@ -78,6 +79,37 @@ fn account_exists(issued: &IssuedEmailToken, app_base_url: &str) -> EmailMessage
     EmailMessage {
         to: issued.email.clone(),
         subject: "You already have a zID account".to_string(),
+        text,
+        html,
+    }
+}
+
+/// Sent instead of a reset link when the address has no password sign-in:
+/// no account, or one that signs in with OAuth or a wallet. It carries no
+/// token: it points to sign-in and sign-up.
+fn no_password_notice(issued: &IssuedEmailToken, app_base_url: &str) -> EmailMessage {
+    let sign_in = format!("{app_base_url}/signin");
+    let sign_up = format!("{app_base_url}/signup");
+    let intro = "Someone asked to reset the zID password for this email address, \
+                 but no zID account signs in with this address and a password, \
+                 so there is no password to reset.";
+    let other = "If you created your account with Google, another sign-in provider \
+                 or an Ethereum wallet, sign in that way. You can add a password \
+                 from your account page afterwards.";
+    let ignore = "If this was not you, you can ignore this email: nothing changed.";
+    let text = format!(
+        "{intro}\n\n{other}\n\nSign in: {sign_in}\n\nNo account yet? Create one: {sign_up}\n\n{ignore}\n"
+    );
+    let html = format!(
+        "<p>{intro}</p>\
+         <p>{other}</p>\
+         <p>Sign in: <a href=\"{sign_in}\">{sign_in}</a></p>\
+         <p>No account yet? Create one: <a href=\"{sign_up}\">{sign_up}</a></p>\
+         <p>{ignore}</p>"
+    );
+    EmailMessage {
+        to: issued.email.clone(),
+        subject: "About your zID password reset request".to_string(),
         text,
         html,
     }

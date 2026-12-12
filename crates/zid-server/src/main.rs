@@ -74,7 +74,8 @@ ENVIRONMENT VARIABLES:
     ADMIN_MAX_AUTH_AGE_SECS       Admin sign-in must be this recent (default: 300)
     CLIENT_IP_HEADER              Header with the client IP, or none
                                   (default: x-vercel-forwarded-for when VERCEL is set)
-    RUST_LOG                      Log level (default: zid_server=debug)
+    RUST_LOG                      Log filter (default: zauth crates at info,
+                                  dependencies at warn)
 
 EXAMPLES:
     # Development with auto-generated key
@@ -153,7 +154,7 @@ fn init_tracing() {
     tracing_subscriber::registry()
         .with(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "zid_server=debug,tower_http=debug".into()),
+                .unwrap_or_else(|_| zid_server::logging::DEFAULT_LOG_FILTER.into()),
         )
         .with(tracing_subscriber::fmt::layer())
         .init();
