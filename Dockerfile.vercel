@@ -107,7 +107,7 @@ ENV PORT=8080 \
     CLIENT_IP_HEADER=x-vercel-forwarded-for \
     RUN_MODE=prod \
     WEB_APP_DIR=/app/web \
-    RUST_LOG=zid_server=info,tower_http=info
+    RUST_LOG=warn,zid_server=info,zid_methods=info,zid_sessions=info,zid_storage=info,zid_policy=info,zid_identity_core=info,zid_integrations=info,tower_http=info
 EXPOSE 8080
 USER 10001:10001
 CMD ["zid-server"]
