@@ -1,7 +1,7 @@
 /*!
  * Service identities: a zauth identity that belongs to a service (such as
  * aura-gateway), not a person, and signs in only for another service's
- * audience (such as zpay's `z-billing`).
+ * audience (such as `zpay`).
  *
  * `create-service-identity` creates the identity with one machine key and
  * writes the service's credential; `service-token` signs in with that
@@ -465,7 +465,7 @@ mod tests {
             vec![ServiceClient {
                 client_id: "aura-gateway".to_string(),
                 identity_id,
-                audience: "z-billing".to_string(),
+                audience: "zpay".to_string(),
                 disabled: false,
             }],
             "zero-vault",
@@ -480,7 +480,7 @@ mod tests {
         assert_eq!(created.identity_id, identity_id);
         let reloaded = ServiceCredential::parse(&credential.encode()).unwrap();
 
-        let session = sign_in(&server, &reloaded, "z-billing").await.unwrap();
+        let session = sign_in(&server, &reloaded, "zpay").await.unwrap();
         let token = session["access_token"].as_str().unwrap();
         let payload = token.split('.').nth(1).unwrap();
         let claims: serde_json::Value = serde_json::from_slice(
@@ -489,7 +489,7 @@ mod tests {
                 .unwrap(),
         )
         .unwrap();
-        assert_eq!(claims["aud"], serde_json::json!(["z-billing"]));
+        assert_eq!(claims["aud"], serde_json::json!(["zpay"]));
         assert_eq!(claims["sub"], identity_id.to_string());
 
         let refused = sign_in(&server, &reloaded, "zero-vault").await;

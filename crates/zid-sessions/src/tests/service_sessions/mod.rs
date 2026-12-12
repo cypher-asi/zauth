@@ -17,7 +17,7 @@ use zid_identity_core::IdentityCore;
 use zid_storage::{column_families::CF_SERVICE_SESSIONS, EncryptedStorage, Storage};
 
 const DEFAULT_AUDIENCE: &str = "zero-vault.test";
-const AUDIENCE: &str = "z-billing";
+const AUDIENCE: &str = "zpay";
 const OPERATOR_AUDIENCE: &str = "z-operator";
 
 type Service = SessionService<EncryptedStorage, TestIdentityService, NoOpEventPublisher>;

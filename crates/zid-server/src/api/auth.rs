@@ -44,7 +44,7 @@ pub struct MachineLoginRequest {
     pub machine_id: Uuid,
     pub signature: String,
     /// A registered service client's audience (`SERVICE_CLIENTS`, e.g.
-    /// `z-billing`): the session's tokens carry it alone. Absent (or
+    /// `zpay`): the session's tokens carry it alone. Absent (or
     /// `JWT_AUDIENCE`) is a normal sign-in.
     #[serde(default)]
     pub audience: Option<String>,

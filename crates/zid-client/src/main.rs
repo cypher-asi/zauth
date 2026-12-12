@@ -14,7 +14,7 @@
  *   cargo run -p client -- validate-token <token>
  *   cargo run -p client -- refresh-token
  *   cargo run -p zid-client -- create-service-identity --name aura-gateway --out aura-gateway.credential
- *   cargo run -p zid-client -- service-token --audience z-billing --credential-file aura-gateway.credential
+ *   cargo run -p zid-client -- service-token --audience zpay --credential-file aura-gateway.credential
  */
 
 mod commands;
@@ -126,7 +126,7 @@ enum Commands {
         name: String,
 
         /// The audience it will sign in for
-        #[arg(short, long, default_value = "z-billing")]
+        #[arg(short, long, default_value = "zpay")]
         audience: String,
 
         /// New file the credential is written to (never overwritten)
@@ -137,7 +137,7 @@ enum Commands {
     /// access token (what the service itself does)
     ServiceToken {
         /// The audience to sign in for
-        #[arg(short, long, default_value = "z-billing")]
+        #[arg(short, long, default_value = "zpay")]
         audience: String,
 
         /// Env file written by `create-service-identity`; without it, read

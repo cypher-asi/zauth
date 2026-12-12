@@ -252,7 +252,7 @@ fn exchange_form<'a>(
 }
 
 #[tokio::test]
-async fn signed_in_user_is_handed_to_zpay_with_a_z_billing_token() -> TestResult {
+async fn signed_in_user_is_handed_to_zpay_with_a_zpay_token() -> TestResult {
     let server = Server::start().await?;
     let user = server.sign_in().await?;
 
@@ -286,7 +286,7 @@ async fn signed_in_user_is_handed_to_zpay_with_a_z_billing_token() -> TestResult
     let payload = token.split('.').nth(1).unwrap_or_default();
     let claims: Value =
         serde_json::from_slice(&base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(payload)?)?;
-    assert_eq!(claims["aud"], json!(["z-billing"]));
+    assert_eq!(claims["aud"], json!(["zpay"]));
     assert_eq!(claims["sub"], user.identity_id.to_string());
     assert_eq!(claims["session_id"], user.session_id);
 
@@ -296,7 +296,7 @@ async fn signed_in_user_is_handed_to_zpay_with_a_z_billing_token() -> TestResult
     assert_eq!(body["active"], true);
     assert_eq!(body["identity_id"], user.identity_id.to_string());
 
-    // The z-billing token is no zauth token: the account API refuses it,
+    // The zpay token is no zauth token: the account API refuses it,
     // and it cannot approve more codes.
     let (status, _) = server
         .send(Method::GET, "/v1/identity", None, Some(&token))

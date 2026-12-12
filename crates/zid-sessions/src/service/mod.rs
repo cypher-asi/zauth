@@ -35,7 +35,7 @@ pub struct SessionService<S: Storage, I: IdentityCore, E: EventPublisher> {
     pub(super) event_publisher: Arc<E>,
     pub(super) issuer: String,
     pub(super) default_audience: Vec<String>,
-    /// Audiences of registered OAuth clients (e.g. `z-billing`). Tokens for
+    /// Audiences of registered OAuth clients (e.g. `zpay`). Tokens for
     /// them are accepted only where a caller asks for any audience
     /// ([`SessionService::introspect_token_any_audience`]), never by the
     /// default verification behind the account API.

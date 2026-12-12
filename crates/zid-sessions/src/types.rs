@@ -132,7 +132,7 @@ pub struct CodeExchange<'a> {
 }
 
 /// A service identity allowed to sign in for one audience: an entry of the
-/// deployment's `SERVICE_CLIENTS` (e.g. aura-gateway for `z-billing`).
+/// deployment's `SERVICE_CLIENTS` (e.g. aura-gateway for `zpay`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServiceClientGrant {
     /// The service's zauth identity.

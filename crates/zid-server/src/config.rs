@@ -78,7 +78,7 @@ pub struct Config {
     pub oauth_clients: crate::oauth_clients::OAuthClients,
 
     /// Services that sign in for another service's audience
-    /// (`SERVICE_CLIENTS`, e.g. aura-gateway for `z-billing`)
+    /// (`SERVICE_CLIENTS`, e.g. aura-gateway for `zpay`)
     pub service_clients: crate::service_clients::ServiceClients,
 }
 

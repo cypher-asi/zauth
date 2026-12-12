@@ -11,7 +11,7 @@ use zid_sessions::{sha256, JwtSigningKey, KeyStatus, RefreshTokenRecord, Session
 use super::samples::NOW;
 
 pub const REVOKED_REASON: &str = "stored-types revoked by operator";
-pub const SERVICE_NAME: &str = "stored-types-billing-service";
+pub const SERVICE_NAME: &str = "stored-types-zpay-service";
 pub const WEBHOOK_URL: &str = "https://hooks.stored-types.example/zid";
 pub const WEBHOOK_ERROR: &str = "stored-types upstream timed out";
 
