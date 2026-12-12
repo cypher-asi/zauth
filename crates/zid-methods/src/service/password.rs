@@ -15,6 +15,7 @@ use zid_identity_core::IdentityCore;
 use zid_policy::PolicyEngine;
 use zid_storage::Storage;
 
+use super::email_skip::{log_no_email, NoEmailReason};
 use super::email_tokens::{RedeemableToken, TokenRequest};
 use super::identity_creation::normalize_email;
 use super::{AuthMethodsService, CF_AUTH_CREDENTIALS};
@@ -51,6 +52,11 @@ where
         let credential: Option<EmailCredential> =
             self.storage.get(CF_AUTH_CREDENTIALS, &email).await?;
         let Some(credential) = credential else {
+            log_no_email(
+                EmailTokenPurpose::ResetPassword,
+                NoEmailReason::NoPasswordSignIn,
+                &email,
+            );
             return Ok(None);
         };
         self.issue_email_token(TokenRequest {
