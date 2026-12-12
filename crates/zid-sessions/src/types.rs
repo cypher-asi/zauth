@@ -89,6 +89,83 @@ pub struct SessionTokens {
     pub token_type: String, // "Bearer"
 }
 
+/// An OAuth authorization code waiting to be exchanged, stored under the
+/// hex SHA-256 of the code (the code itself is never stored).
+///
+/// It is bound to everything the authorize request named, so the token
+/// request must repeat the same client and redirect URI and prove PKCE.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuthorizationCodeRecord {
+    /// Registered client the code was issued to.
+    pub client_id: String,
+    /// The exact redirect URI the code was sent to.
+    pub redirect_uri: String,
+    /// `BASE64URL(SHA256(code_verifier))` from the authorize request (S256).
+    pub code_challenge: String,
+    /// Audience of the token the code is exchanged for.
+    pub audience: String,
+    /// The zauth session that approved the request; the token rides on it.
+    pub session_id: Uuid,
+    /// The identity of that session.
+    pub identity_id: Uuid,
+    pub created_at: u64,
+    pub expires_at: u64,
+}
+
+/// What an authorize request binds a new code to.
+#[derive(Debug, Clone)]
+pub struct NewAuthorizationCode {
+    pub client_id: String,
+    pub redirect_uri: String,
+    pub code_challenge: String,
+    pub audience: String,
+    pub session_id: Uuid,
+}
+
+/// The parameters of a token request (`grant_type=authorization_code`).
+#[derive(Debug, Clone, Copy)]
+pub struct CodeExchange<'a> {
+    pub code: &'a str,
+    pub client_id: &'a str,
+    pub redirect_uri: &'a str,
+    pub code_verifier: &'a str,
+}
+
+/// A service identity allowed to sign in for one audience: an entry of the
+/// deployment's `SERVICE_CLIENTS` (e.g. aura-gateway for `z-billing`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServiceClientGrant {
+    /// The service's zauth identity.
+    pub identity_id: Uuid,
+    /// The only audience its tokens carry.
+    pub audience: String,
+    /// A disabled service gets no tokens and its sessions are inactive,
+    /// but it stays a service identity: no person session either.
+    pub disabled: bool,
+}
+
+/// Marks a session as a registered service's: stored under the session id
+/// in `service_sessions`. Its tokens carry `audience` alone, at sign-in and
+/// on every refresh.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ServiceSessionRecord {
+    /// The service identity the session belongs to.
+    pub identity_id: Uuid,
+    /// The audience of every token of the session.
+    pub audience: String,
+    pub created_at: u64,
+    /// Same as the session's; the row is swept after it.
+    pub expires_at: u64,
+}
+
+/// An access token issued to a registered client: no refresh token.
+#[derive(Debug, Clone)]
+pub struct ClientAccessToken {
+    pub access_token: String,
+    /// Seconds until the token expires.
+    pub expires_in: u64,
+}
+
 /// JWKS response for public key distribution
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct JwksResponse {

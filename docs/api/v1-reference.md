@@ -10,6 +10,7 @@ Complete endpoint reference for the zid REST API.
 - [Namespaces](#namespaces)
 - [Authentication](#authentication)
 - [OAuth](#oauth)
+- [OAuth Authorization Server](#oauth-authorization-server)
 - [Sessions](#sessions)
 - [Credentials](#credentials)
 - [Profile](#profile)
@@ -1034,6 +1035,7 @@ Authenticate using a machine key by responding to a challenge.
 | `challenge_id` | UUID | Yes | Challenge ID from `/v1/auth/challenge` |
 | `machine_id` | UUID | Yes | Machine performing authentication |
 | `signature` | string | Yes | Hybrid signature of challenge (Ed25519 + ML-DSA-65, hex-encoded) |
+| `audience` | string | No | Only for a registered service client (`SERVICE_CLIENTS`): its audience, e.g. `z-billing`. The tokens of the session (and of its refreshes) then carry that audience alone, no capabilities, and live at most 900 s. 403 `FORBIDDEN` if the identity is not registered for it, and for a registered service that omits it. See [service-clients.md](../integration/service-clients.md) |
 
 **Response (200 OK):**
 
@@ -1324,6 +1326,100 @@ Revoke an OAuth credential from the authenticated identity.
 
 ---
 
+## OAuth Authorization Server
+
+zauth as an OAuth 2.0 authorization server (RFC 6749 authorization code grant, RFC 7636 PKCE with `S256` only, public clients without a secret) for the zero.tech apps registered in `OAUTH_CLIENTS`. The default registry holds `zpay-operator` (audience `z-billing`); `OAUTH_CLIENTS=none` turns these routes off. The browser starts at the web page `GET /oauth/authorize`, which calls the two routes below; the app's server then calls the token route. Every answer here carries `Cache-Control: no-store`, and errors use the RFC 6749 shape `{error, error_description}` instead of the `{"error": {"code", ...}}` shape of the rest of the API. See [oauth-clients.md](../integration/oauth-clients.md) for the flow and security choices.
+
+The six authorize parameters are `response_type` (`code`), `client_id`, `redirect_uri` (must equal a registered URI byte for byte), `state` (at most 512 characters), `code_challenge` and `code_challenge_method` (`S256`).
+
+### GET /v1/oauth/authorize/check
+
+Check the authorize parameters, sent as the query string, before the page continues.
+
+**Authentication:** None
+
+**Response (200 OK):**
+
+```json
+{
+  "client_id": "zpay-operator",
+  "client_name": "zpay operator console",
+  "deny_url": "https://zpay.zero.tech/operator/api/sign-in/callback?error=access_denied&error_description=...&state=..."
+}
+```
+
+| Status | Body |
+|--------|------|
+| 200 | `{client_id, client_name, deny_url}`; `deny_url` is where Cancel goes (`error=access_denied`) |
+| 400 | `{error: "invalid_request", error_description}`: unknown client, a redirect URI that is not exactly registered, or a repeated parameter. No URL is given, so nothing is ever redirected there |
+| 400 | `{error, error_description, error_url}`: a registered client and exact redirect URI, but another parameter is missing or malformed (`invalid_request`) or `response_type` is not `code` (`unsupported_response_type`). `error_url` reports it back to the app |
+
+---
+
+### POST /v1/oauth/authorize
+
+The signed-in user approves; zauth issues a single-use authorization code (60 s, bound to the client, redirect URI, PKCE challenge and the user's session).
+
+**Authentication:** Bearer token required (the user's own zauth access token; an app or service token cannot approve)
+
+**Request Body:** JSON with the six authorize parameters; the check above is repeated.
+
+**Response (200 OK):**
+
+```json
+{
+  "redirect_to": "https://zpay.zero.tech/operator/api/sign-in/callback?code=...&state=..."
+}
+```
+
+**Errors:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | `{error, error_description}` as for the check |
+| 401 | No live zauth session (sign in again) |
+
+---
+
+### POST /v1/oauth/token
+
+Server to server: trade the code and its PKCE verifier for an access token.
+
+**Authentication:** None (the code and verifier are the proof)
+
+**Request Body** (`application/x-www-form-urlencoded`):
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `grant_type` | Yes | `authorization_code` |
+| `code` | Yes | Code from the redirect |
+| `redirect_uri` | Yes | Same redirect URI as the authorize request |
+| `client_id` | Yes | Same client as the authorize request |
+| `code_verifier` | Yes | PKCE verifier; `BASE64URL(SHA-256(code_verifier))` must equal the challenge |
+
+**Response (200 OK):**
+
+```json
+{
+  "access_token": "eyJhbGciOiJFZERTQSIs...",
+  "token_type": "Bearer",
+  "expires_in": 900
+}
+```
+
+The access token is a zauth EdDSA JWT (same issuer and `/.well-known/jwks.json`) with `aud: [<client audience>]`, empty `capabilities` and `scope`, the user's `sub`, and the `session_id` of the approving zauth session. It lives `min(ACCESS_TOKEN_EXPIRY_SECONDS, 900)` seconds. No refresh token is issued. Such a token is accepted only by [`POST /v1/auth/introspect`](#post-v1authintrospect).
+
+**Errors:**
+
+| Status | `error` | Description |
+|--------|---------|-------------|
+| 400 | `invalid_request` | Not a form, or a missing or repeated parameter |
+| 400 | `unsupported_grant_type` | Anything but `authorization_code` |
+| 401 | `invalid_client` | Unknown `client_id` |
+| 400 | `invalid_grant` | Unknown, used or expired code; another client or redirect URI; the verifier does not match; the zauth session ended |
+
+---
+
 ## Sessions
 
 Endpoints for session management and token operations.
@@ -1365,6 +1461,8 @@ Refresh an access token using a refresh token.
 | `access_token` | string | New JWT access token |
 | `refresh_token` | string | New refresh token (old one is invalidated) |
 | `expires_at` | string | Access token expiration (RFC 3339) |
+
+On a service client's session (signed in with `audience`), the new access token carries that audience again; if the service is no longer registered, or is disabled, the answer is 403 `FORBIDDEN`.
 
 **Errors:**
 
@@ -1531,6 +1629,8 @@ Introspect a token to validate it and retrieve claims.
 | `exp` | integer | Expiration timestamp (null if inactive) |
 
 **Note:** If `operation_type` is provided and the token lacks the required capability, `active` will be `false` even if the token is otherwise valid.
+
+**App and service tokens:** this is the only route that accepts tokens of an audience other than `JWT_AUDIENCE`: an OAuth client's token from [`POST /v1/oauth/token`](#post-v1oauthtoken) and a registered service's token from [`POST /v1/auth/login/machine`](#post-v1authloginmachine) with `audience` (e.g. aura-gateway's `z-billing` token). Every other route refuses them. The caller sends the token both as the bearer and as `token`, and gets `{"active": true, "identity_id": ...}` while the session is live and, for a service, while its `SERVICE_CLIENTS` entry is present and not disabled; such tokens carry no capabilities. Once the session is revoked or expired, the machine revoked, the identity frozen or the service disabled, the token is no longer active (401 when it is the bearer). Registered services are not counted against the per-identity request limit (1000 per hour) on this route; the per-IP limit still applies. See [service-clients.md](../integration/service-clients.md).
 
 **Errors:**
 

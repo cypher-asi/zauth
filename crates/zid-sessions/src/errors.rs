@@ -70,8 +70,24 @@ pub enum SessionError {
         original_error: String,
     },
 
+    /// An authorization code that cannot be exchanged: unknown, used,
+    /// expired, issued to another client or redirect URI, a failed PKCE
+    /// check, or a session that has ended. The reason is for logs only.
+    #[error("Invalid authorization grant: {0}")]
+    InvalidGrant(&'static str),
+
     #[error("Invalid audience")]
     InvalidAudience,
+
+    /// The identity is not a registered service client for the audience
+    /// asked for, or no longer is.
+    #[error("Not a service client for this audience")]
+    NotServiceClient,
+
+    /// A registered service identity asked for a session or token of the
+    /// default audience; services only get their registered audience.
+    #[error("Service identities sign in only for their registered audience")]
+    ServiceIdentity,
 
     #[error("Identity not active")]
     IdentityNotActive,

@@ -30,12 +30,16 @@ mod harness;
 mod invite_records;
 #[path = "stored_types/login_machine_records.rs"]
 mod login_machine_records;
+#[path = "stored_types/oauth_code_records.rs"]
+mod oauth_code_records;
 #[path = "stored_types/profile_records.rs"]
 mod profile_records;
 #[path = "stored_types/samples.rs"]
 mod samples;
 #[path = "stored_types/server_samples.rs"]
 mod server_samples;
+#[path = "stored_types/service_session_records.rs"]
+mod service_session_records;
 #[path = "stored_types/sign_in_records.rs"]
 mod sign_in_records;
 
@@ -110,6 +114,8 @@ const COVERED: &[&str] = &[
     CF_EMAIL_DELIVERY_STATUS,
     CF_PROFILES,
     CF_PROFILE_AVATARS,
+    CF_OAUTH_AUTHORIZATION_CODES,
+    CF_SERVICE_SESSIONS,
 ];
 
 #[test]

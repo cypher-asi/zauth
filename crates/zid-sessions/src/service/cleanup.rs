@@ -1,4 +1,5 @@
-//! Removal of expired sessions, refresh tokens and signing keys.
+//! Removal of expired sessions (and their service records), refresh tokens,
+//! authorization codes and signing keys.
 //!
 //! Called from a cron job with a deadline: each family is swept page by page
 //! and work left when the deadline passes is picked up by the next run.
@@ -22,6 +23,10 @@ pub struct SessionCleanupStats {
     pub refresh_tokens_removed: usize,
     /// Signing key rows removed.
     pub signing_keys_removed: usize,
+    /// Expired OAuth authorization codes removed.
+    pub authorization_codes_removed: usize,
+    /// Service session records removed with their expired sessions.
+    pub service_sessions_removed: usize,
     /// `false` when the deadline stopped the run before every family was done.
     pub complete: bool,
 }
@@ -44,6 +49,20 @@ impl<S: Storage, I: IdentityCore, E: EventPublisher> SessionService<S, I, E> {
             removable_token_rows(record, now, revoked_token_retention_secs)
         })
         .await?;
+        let codes = sweep(
+            &*self.storage,
+            CF_OAUTH_AUTHORIZATION_CODES,
+            deadline,
+            |_, record: &AuthorizationCodeRecord| (record.expires_at <= now).then(Vec::new),
+        )
+        .await?;
+        let service_sessions = sweep(
+            &*self.storage,
+            CF_SERVICE_SESSIONS,
+            deadline,
+            |_, record: &ServiceSessionRecord| (record.expires_at <= now).then(Vec::new),
+        )
+        .await?;
 
         let keys_done = Instant::now() < deadline;
         let signing_keys_removed = if keys_done {
@@ -56,7 +75,13 @@ impl<S: Storage, I: IdentityCore, E: EventPublisher> SessionService<S, I, E> {
             sessions_removed: sessions.removed,
             refresh_tokens_removed: tokens.removed,
             signing_keys_removed,
-            complete: sessions.complete && tokens.complete && keys_done,
+            authorization_codes_removed: codes.removed,
+            service_sessions_removed: service_sessions.removed,
+            complete: sessions.complete
+                && tokens.complete
+                && codes.complete
+                && service_sessions.complete
+                && keys_done,
         };
         tracing::info!(?stats, "Session cleanup finished");
         Ok(stats)
