@@ -33,7 +33,7 @@ pub struct OAuthClient {
     pub name: String,
     /// The only addresses a code or error is ever sent to, matched exactly.
     pub redirect_uris: Vec<String>,
-    /// The `aud` of the tokens issued to this client (e.g. `z-billing`).
+    /// The `aud` of the tokens issued to this client (e.g. `zpay`).
     pub audience: String,
 }
 
@@ -60,7 +60,7 @@ impl OAuthClients {
                 redirect_uris: vec![
                     "https://zpay.zero.tech/operator/api/sign-in/callback".to_string()
                 ],
-                audience: "z-billing".to_string(),
+                audience: "zpay".to_string(),
             }],
         }
     }

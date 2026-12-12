@@ -90,7 +90,7 @@ impl FromRequestParts<Arc<AppState>> for AuthenticatedUser {
         let token = bearer_token(parts)?;
         // CRITICAL: Use session service to properly verify JWT signature.
         // Only the server's own audience: tokens issued to registered OAuth
-        // clients (e.g. `z-billing`) are refused here.
+        // clients (e.g. `zpay`) are refused here.
         let introspection = state
             .session_service
             .introspect_token(token.to_string(), None)
@@ -100,7 +100,7 @@ impl FromRequestParts<Arc<AppState>> for AuthenticatedUser {
 }
 
 /// Like [`AuthenticatedUser`], but also accepts a token issued to a
-/// registered OAuth client (audience such as `z-billing`). Only for
+/// registered OAuth client (audience such as `zpay`). Only for
 /// `/v1/auth/introspect`, so such a client can ask whether its own token's
 /// session is still active; every other route takes [`AuthenticatedUser`]
 /// and refuses client tokens.
@@ -121,7 +121,7 @@ impl FromRequestParts<Arc<AppState>> for IntrospectionCaller {
             .session_service
             .introspect_token_any_audience(token.to_string())
             .await;
-        // zpay introspects a service's token on every billing call, far
+        // zpay introspects a service's token on every call, far
         // past the per-identity limit; registered services are exempt here.
         let user = authenticated(state, introspection, IdentityLimit::ExceptServices).await?;
         Ok(IntrospectionCaller {

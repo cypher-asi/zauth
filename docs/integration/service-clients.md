@@ -2,9 +2,9 @@
 
 A **service client** is a zauth identity that belongs to a service, not a
 person, and signs in only to call one other service. The first and only one
-is **aura-gateway**. It calls zpay's billing endpoints (`/v1/usage`,
+is **aura-gateway**. It calls zpay's endpoints (`/v1/usage`,
 `/v1/usage/check`, `/batch`, `/quote`, `/v1/credits/*-grant`) with
-zauth tokens for zpay's audience, `z-billing`. The two services share no
+zauth tokens for zpay's audience, `zpay`. The two services share no
 secret. aura-gateway proves who it is to zauth with its own machine key, and
 zpay checks the token against zauth's keys and introspection.
 
@@ -15,14 +15,14 @@ sequenceDiagram
   participant P as zpay
   G->>A: GET /v1/auth/challenge?machine_id
   A-->>G: {challenge_id, challenge}
-  G->>A: POST /v1/auth/login/machine {challenge_id, machine_id, signature, audience: "z-billing"}
-  A-->>G: {access_token (aud z-billing, <= 900 s), refresh_token, session_id, expires_at}
+  G->>A: POST /v1/auth/login/machine {challenge_id, machine_id, signature, audience: "zpay"}
+  A-->>G: {access_token (aud zpay, <= 900 s), refresh_token, session_id, expires_at}
   G->>P: POST /v1/usage/check (Authorization: Bearer access_token)
   P->>A: GET /.well-known/jwks.json (cached), POST /v1/auth/introspect
   A-->>P: {active: true, identity_id}
   Note over G,A: about 60 s before expiry
   G->>A: POST /v1/auth/refresh {refresh_token, session_id, machine_id}
-  A-->>G: {access_token (aud z-billing), refresh_token, expires_at}
+  A-->>G: {access_token (aud zpay), refresh_token, expires_at}
 ```
 
 ## The tokens
@@ -33,7 +33,7 @@ ring with the same issuer (`JWT_ISSUER`) and published at
 
 | Claim | Value |
 |---|---|
-| `aud` | `["<audience>"]`, the registered audience alone (`z-billing`); never `JWT_AUDIENCE` |
+| `aud` | `["<audience>"]`, the registered audience alone (`zpay`); never `JWT_AUDIENCE` |
 | `sub` | the service identity's UUID |
 | `iss` | `JWT_ISSUER` |
 | `iat` = `nbf`, `exp` | lifetime `min(ACCESS_TOKEN_EXPIRY_SECONDS, 900)` |
@@ -53,7 +53,7 @@ ends it. zauth's account API (`AuthenticatedUser`) only accepts
 This is the normal machine sign-in, with one optional field:
 
 ```json
-{ "challenge_id": "…", "machine_id": "…", "signature": "<hex>", "audience": "z-billing" }
+{ "challenge_id": "…", "machine_id": "…", "signature": "<hex>", "audience": "zpay" }
 ```
 
 - `audience` names a registered service client's audience. The answer is the
@@ -84,7 +84,7 @@ zpay sends the token as the bearer and in the body. The answer is
 `{"active": true, "identity_id": "<sub>", …}` while the session is live and
 the service is still registered, and `active: false` otherwise. Registered
 services are not counted against the per-identity request limit
-(1000/hour) on this route, because zpay introspects on every billing call.
+(1000/hour) on this route, because zpay introspects on every call.
 The per-IP limit still applies.
 
 ## Registering a service: `SERVICE_CLIENTS`
@@ -93,7 +93,7 @@ The per-IP limit still applies.
 registers no service, and zauth behaves exactly as before:
 
 ```sh
-SERVICE_CLIENTS='[{"client_id":"aura-gateway","identity_id":"<uuid>","audience":"z-billing"}]'
+SERVICE_CLIENTS='[{"client_id":"aura-gateway","identity_id":"<uuid>","audience":"zpay"}]'
 ```
 
 | Field | Meaning |
@@ -113,7 +113,7 @@ The CLI is `zid-client` (`crates/zid-client`). Run it on a trusted machine:
 
 ```sh
 cargo run -p zid-client -- --server https://zauth.zero.tech \
-  create-service-identity --name aura-gateway --audience z-billing \
+  create-service-identity --name aura-gateway --audience zpay \
   --out aura-gateway.credential
 ```
 
@@ -139,7 +139,7 @@ Then, in order:
    settings from the file (`ZAUTH_MACHINE_KEY` as a secret), then delete the
    file.
 3. **zpay:** set `AURA_GATEWAY.identity_id` in
-   `crates/z-billing-service/src/settings.rs` to the `identity_id`.
+   `crates/zpay-service/src/settings.rs` to the `identity_id`.
 
 To check a deployment, with the three settings in the environment or the
 file passed with `--credential-file`, run the following. It prints the access
@@ -147,7 +147,7 @@ token, its session and expiry, and never the refresh token:
 
 ```sh
 cargo run -p zid-client -- --server https://zauth.zero.tech \
-  service-token --audience z-billing
+  service-token --audience zpay
 ```
 
 Until step 1 the identity is an ordinary one. Any session it opens in that
@@ -192,5 +192,5 @@ is a complete reference.
   `service_sessions`** (session id → identity, audience, expiry), swept with
   the session. `Session` is not changed, so stored sessions keep decoding.
 - **Audience separation:** a service token never carries `JWT_AUDIENCE`.
-  zpay refuses `zero-vault` tokens, and zauth refuses `z-billing` tokens
+  zpay refuses `zero-vault` tokens, and zauth refuses `zpay` tokens
   everywhere except introspection.

@@ -1,5 +1,5 @@
 //! zauth service tokens over HTTP: aura-gateway signs in with its machine
-//! key for zpay's audience (`z-billing`) and refreshes, exactly as it will
+//! key for zpay's audience (`zpay`) and refreshes, exactly as it will
 //! in production, and zpay checks each token exactly as
 //! `zero_sign_in.rs` does (JWKS signature, issuer, audience, lifetime, then
 //! `POST /v1/auth/introspect`). Then every refusal, and the existing
@@ -26,7 +26,7 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 type AnyResult<T> = Result<T, Box<dyn std::error::Error>>;
 
 /// zpay's audience and zauth's own (`embedded_config`).
-const Z_BILLING: &str = "z-billing";
+const ZPAY: &str = "zpay";
 const ZERO_VAULT: &str = "zero-vault";
 const ISSUER: &str = "https://zid.zero.tech";
 const MASTER_KEY: [u8; 32] = [9u8; 32];
@@ -52,7 +52,7 @@ fn aura_gateway(identity_id: Uuid, disabled: bool) -> Vec<ServiceClient> {
     vec![ServiceClient {
         client_id: "aura-gateway".to_string(),
         identity_id,
-        audience: Z_BILLING.to_string(),
+        audience: ZPAY.to_string(),
         disabled,
     }]
 }
@@ -242,7 +242,7 @@ impl Server {
         let key = DecodingKey::from_ed_components(jwk["x"].as_str()?).ok()?;
         let mut validation = Validation::new(Algorithm::EdDSA);
         validation.set_issuer(&[ISSUER]);
-        validation.set_audience(&[Z_BILLING]);
+        validation.set_audience(&[ZPAY]);
         validation.set_required_spec_claims(&["exp", "iss", "aud", "sub", "nbf"]);
         let claims = decode::<Value>(token, &key, &validation).ok()?.claims;
         let aud = claims["aud"].as_array()?;
@@ -293,7 +293,7 @@ async fn aura_gateway_signs_in_refreshes_and_zpay_accepts_its_tokens() -> TestRe
         .create_identity(gateway_id, SERVICE_CAPABILITIES)
         .await?;
 
-    let (status, session) = server.login(&gateway, Some(Z_BILLING)).await;
+    let (status, session) = server.login(&gateway, Some(ZPAY)).await;
     assert_eq!(status, StatusCode::OK, "service sign-in: {session}");
     assert!(session["refresh_token"]
         .as_str()
@@ -301,7 +301,7 @@ async fn aura_gateway_signs_in_refreshes_and_zpay_accepts_its_tokens() -> TestRe
     assert!(session["expires_at"].is_string());
     assert_eq!(session["machine_id"], gateway.machine_id.to_string());
     let c = claims(token(&session));
-    assert_eq!(c["aud"], json!([Z_BILLING]));
+    assert_eq!(c["aud"], json!([ZPAY]));
     assert_eq!(c["iss"], ISSUER);
     assert_eq!(c["sub"], gateway_id.to_string());
     assert_eq!(c["session_id"], session["session_id"]);
@@ -318,7 +318,7 @@ async fn aura_gateway_signs_in_refreshes_and_zpay_accepts_its_tokens() -> TestRe
     assert_eq!(answer["active"], true);
     assert_eq!(answer["identity_id"], gateway_id.to_string());
 
-    // A z-billing token is no zauth account token.
+    // A zpay token is no zauth account token.
     let (status, _) = server
         .send(Method::GET, "/v1/identity", None, Some(token(&session)))
         .await;
@@ -338,7 +338,7 @@ async fn aura_gateway_signs_in_refreshes_and_zpay_accepts_its_tokens() -> TestRe
     assert_eq!(status, StatusCode::OK, "refresh: {refreshed}");
     assert_ne!(refreshed["refresh_token"], session["refresh_token"]);
     let c = claims(token(&refreshed));
-    assert_eq!(c["aud"], json!([Z_BILLING]));
+    assert_eq!(c["aud"], json!([ZPAY]));
     assert_eq!(c["session_id"], session["session_id"]);
     assert_eq!(
         server.zpay_accepts(token(&refreshed)).await,
@@ -351,7 +351,7 @@ async fn aura_gateway_signs_in_refreshes_and_zpay_accepts_its_tokens() -> TestRe
     });
     let (status, again) = server.refresh(&next, &gateway).await;
     assert_eq!(status, StatusCode::OK, "second refresh: {again}");
-    assert_eq!(claims(token(&again))["aud"], json!([Z_BILLING]));
+    assert_eq!(claims(token(&again))["aud"], json!([ZPAY]));
 
     // A spent refresh token is reuse: refused, and the session's family
     // with it.
@@ -382,7 +382,7 @@ async fn service_and_person_sign_ins_stay_apart() -> TestResult {
     assert_eq!(status, StatusCode::FORBIDDEN);
 
     // A person cannot ask for the service audience.
-    let (status, body) = server.login(&person, Some(Z_BILLING)).await;
+    let (status, body) = server.login(&person, Some(ZPAY)).await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
 
     // People sign in exactly as before: zauth's own audience, capabilities,
@@ -412,7 +412,7 @@ async fn disabling_the_service_client_cuts_aura_gateway_off() -> TestResult {
     let gateway = server
         .create_identity(gateway_id, SERVICE_CAPABILITIES)
         .await?;
-    let (status, session) = server.login(&gateway, Some(Z_BILLING)).await;
+    let (status, session) = server.login(&gateway, Some(ZPAY)).await;
     assert_eq!(status, StatusCode::OK, "{session}");
     assert_eq!(server.zpay_accepts(token(&session)).await, Some(gateway_id));
 
@@ -421,21 +421,21 @@ async fn disabling_the_service_client_cuts_aura_gateway_off() -> TestResult {
     assert_eq!(redeployed.zpay_accepts(token(&session)).await, None);
     let (status, _) = redeployed.refresh(&session, &gateway).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
-    let (status, _) = redeployed.login(&gateway, Some(Z_BILLING)).await;
+    let (status, _) = redeployed.login(&gateway, Some(ZPAY)).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     // It stays a service identity: no zauth session either.
     let (status, _) = redeployed.login(&gateway, None).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
-    // Removing the entry instead also ends its z-billing tokens.
+    // Removing the entry instead also ends its zpay tokens.
     let removed = Server::start_on(&url, Vec::new()).await?;
     assert_eq!(removed.zpay_accepts(token(&session)).await, None);
-    let (status, _) = removed.login(&gateway, Some(Z_BILLING)).await;
+    let (status, _) = removed.login(&gateway, Some(ZPAY)).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     Ok(())
 }
 
-/// zpay introspects on every billing call, so a service's introspections
+/// zpay introspects on every call, so a service's introspections
 /// must not run into the per-identity limit (1000 per hour).
 #[tokio::test]
 async fn service_introspection_is_not_held_to_the_identity_limit() -> TestResult {
@@ -444,7 +444,7 @@ async fn service_introspection_is_not_held_to_the_identity_limit() -> TestResult
     let gateway = server
         .create_identity(gateway_id, SERVICE_CAPABILITIES)
         .await?;
-    let (status, session) = server.login(&gateway, Some(Z_BILLING)).await;
+    let (status, session) = server.login(&gateway, Some(ZPAY)).await;
     assert_eq!(status, StatusCode::OK, "{session}");
 
     // Spread over many client addresses so only the identity limit could

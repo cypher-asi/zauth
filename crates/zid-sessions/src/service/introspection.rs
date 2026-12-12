@@ -21,9 +21,9 @@ impl<S: Storage, I: IdentityCore, E: EventPublisher> SessionService<S, I, E> {
     }
 
     /// Introspect a token of the default audience, of any registered
-    /// client audience (a `z-billing` token issued through
+    /// client audience (a `zpay` token issued through
     /// `/v1/oauth/token`) or of a registered service's audience (a
-    /// `z-billing` token of aura-gateway's service session). Only for
+    /// `zpay` token of aura-gateway's service session). Only for
     /// callers that need nothing but the session's status, such as
     /// `/v1/auth/introspect`.
     pub async fn introspect_token_any_audience(&self, token: String) -> Result<TokenIntrospection> {

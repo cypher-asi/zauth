@@ -19,13 +19,13 @@ fn client(redirect_uri: &str) -> OAuthClient {
 }
 
 #[test]
-fn the_default_registry_is_zpay_operator_for_z_billing() {
+fn the_default_registry_is_zpay_operator_with_the_zpay_audience() {
     let registry = OAuthClients::from_value(None, "zero-vault").unwrap();
     assert_eq!(registry, OAuthClients::zero_tech_defaults());
     let zpay = registry.get("zpay-operator").unwrap();
     assert_eq!(zpay.redirect_uris, vec![EXACT.to_string()]);
-    assert_eq!(zpay.audience, "z-billing");
-    assert_eq!(registry.audiences(), vec!["z-billing".to_string()]);
+    assert_eq!(zpay.audience, "zpay");
+    assert_eq!(registry.audiences(), vec!["zpay".to_string()]);
 }
 
 #[test]
@@ -151,7 +151,7 @@ fn invalid_registrations_stop_startup() {
 }
 
 #[test]
-fn the_default_registry_refuses_a_z_billing_server_audience() {
-    let error = OAuthClients::from_value(None, "z-billing").unwrap_err();
+fn the_default_registry_refuses_a_zpay_server_audience() {
+    let error = OAuthClients::from_value(None, "zpay").unwrap_err();
     assert!(format!("{error:#}").contains("OAUTH_CLIENTS"), "{error:#}");
 }

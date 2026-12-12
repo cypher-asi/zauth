@@ -1,6 +1,6 @@
 //! Sessions of registered service identities (`SERVICE_CLIENTS`): a service
 //! such as aura-gateway signs in with its machine key and gets tokens for
-//! one other service's audience (`z-billing`), never a full zauth token.
+//! one other service's audience (`zpay`), never a full zauth token.
 //!
 //! Invariants:
 //! - Only a registered (identity, audience) pair gets a service session. Its

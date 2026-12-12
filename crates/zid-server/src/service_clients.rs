@@ -1,6 +1,6 @@
 //! The services that may sign in to zauth for another service's audience
 //! (`SERVICE_CLIENTS`): today aura-gateway, which calls zpay with
-//! `z-billing` tokens.
+//! `zpay` tokens.
 //!
 //! A service client is a zauth identity that belongs to a service, not a
 //! person. It signs in with its machine key (`GET /v1/auth/challenge`, then
@@ -34,7 +34,7 @@ pub struct ServiceClient {
     pub client_id: String,
     /// The service's zauth identity (self-sovereign, one machine key).
     pub identity_id: Uuid,
-    /// The only `aud` of its tokens (e.g. `z-billing`).
+    /// The only `aud` of its tokens (e.g. `zpay`).
     pub audience: String,
     /// Cut the service off but keep it a service identity: no tokens, its
     /// sessions inactive, and still no person sign-in. Default `false`.
@@ -165,18 +165,18 @@ mod tests {
     fn aura_gateway_entry_is_read() {
         let registry = parse(&format!(
             "[{}]",
-            entry("aura-gateway", GATEWAY, "z-billing")
+            entry("aura-gateway", GATEWAY, "zpay")
         ))
         .unwrap();
         let identity_id: Uuid = GATEWAY.parse().unwrap();
         let client = registry.for_identity(identity_id).unwrap();
         assert_eq!(client.client_id, "aura-gateway");
-        assert_eq!(client.audience, "z-billing");
+        assert_eq!(client.audience, "zpay");
         assert_eq!(
             registry.grants(),
             vec![ServiceClientGrant {
                 identity_id,
-                audience: "z-billing".to_string(),
+                audience: "zpay".to_string(),
                 disabled: false,
             }]
         );
@@ -189,21 +189,21 @@ mod tests {
         let other = "0b7e3a52-1d7f-4a8e-8c55-9d3a6e2f4b11";
         let cases = [
             ("not json", "not json".to_string()),
-            ("object", entry("aura-gateway", GATEWAY, "z-billing")),
+            ("object", entry("aura-gateway", GATEWAY, "zpay")),
             (
                 "bad id",
-                format!("[{}]", entry("Aura_Gateway", GATEWAY, "z-billing")),
+                format!("[{}]", entry("Aura_Gateway", GATEWAY, "zpay")),
             ),
-            ("empty id", format!("[{}]", entry("", GATEWAY, "z-billing"))),
+            ("empty id", format!("[{}]", entry("", GATEWAY, "zpay"))),
             (
                 "bad uuid",
-                format!("[{}]", entry("aura-gateway", "nope", "z-billing")),
+                format!("[{}]", entry("aura-gateway", "nope", "zpay")),
             ),
             (
                 "nil uuid",
                 format!(
                     "[{}]",
-                    entry("aura-gateway", &Uuid::nil().to_string(), "z-billing")
+                    entry("aura-gateway", &Uuid::nil().to_string(), "zpay")
                 ),
             ),
             (
@@ -212,7 +212,7 @@ mod tests {
             ),
             (
                 "spaced audience",
-                format!("[{}]", entry("aura-gateway", GATEWAY, " z-billing")),
+                format!("[{}]", entry("aura-gateway", GATEWAY, " zpay")),
             ),
             (
                 "jwt audience",
@@ -222,27 +222,27 @@ mod tests {
                 "duplicate id",
                 format!(
                     "[{},{}]",
-                    entry("aura-gateway", GATEWAY, "z-billing"),
-                    entry("aura-gateway", other, "z-billing")
+                    entry("aura-gateway", GATEWAY, "zpay"),
+                    entry("aura-gateway", other, "zpay")
                 ),
             ),
             (
                 "duplicate identity",
                 format!(
                     "[{},{}]",
-                    entry("aura-gateway", GATEWAY, "z-billing"),
+                    entry("aura-gateway", GATEWAY, "zpay"),
                     entry("other", GATEWAY, "z-other")
                 ),
             ),
             (
                 "unknown field",
                 format!(
-                    r#"[{{"client_id":"aura-gateway","identity_id":"{GATEWAY}","audience":"z-billing","secret":"x"}}]"#
+                    r#"[{{"client_id":"aura-gateway","identity_id":"{GATEWAY}","audience":"zpay","secret":"x"}}]"#
                 ),
             ),
             (
                 "missing field",
-                r#"[{"client_id":"aura-gateway","audience":"z-billing"}]"#.to_string(),
+                r#"[{"client_id":"aura-gateway","audience":"zpay"}]"#.to_string(),
             ),
         ];
         for (name, raw) in cases {
@@ -253,7 +253,7 @@ mod tests {
     #[test]
     fn a_disabled_entry_stays_a_service_without_tokens() {
         let registry = parse(&format!(
-            r#"[{{"client_id":"aura-gateway","identity_id":"{GATEWAY}","audience":"z-billing","disabled":true}}]"#
+            r#"[{{"client_id":"aura-gateway","identity_id":"{GATEWAY}","audience":"zpay","disabled":true}}]"#
         ))
         .unwrap();
         let identity_id: Uuid = GATEWAY.parse().unwrap();
@@ -266,8 +266,8 @@ mod tests {
         let other = "0b7e3a52-1d7f-4a8e-8c55-9d3a6e2f4b11";
         let registry = parse(&format!(
             "[{},{}]",
-            entry("aura-gateway", GATEWAY, "z-billing"),
-            entry("aura-gateway-staging", other, "z-billing")
+            entry("aura-gateway", GATEWAY, "zpay"),
+            entry("aura-gateway-staging", other, "zpay")
         ))
         .unwrap();
         assert_eq!(registry.grants().len(), 2);

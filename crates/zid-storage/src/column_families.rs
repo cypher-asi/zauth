@@ -127,7 +127,7 @@ pub const CF_REFRESH_TOKENS_BY_FAMILY: &str = "refresh_tokens_by_family";
 pub const CF_OAUTH_AUTHORIZATION_CODES: &str = "oauth_authorization_codes";
 
 /// Sessions of registered service identities (`SERVICE_CLIENTS`, e.g.
-/// aura-gateway for `z-billing`): session_id → ServiceSessionRecord. A
+/// aura-gateway for `zpay`): session_id → ServiceSessionRecord. A
 /// session is a service session exactly when it has a row here. Swept when
 /// the session expires.
 pub const CF_SERVICE_SESSIONS: &str = "service_sessions";
