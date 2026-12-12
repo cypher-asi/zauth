@@ -25,6 +25,9 @@ mod email_hardening_tests;
 mod email_index;
 #[cfg(test)]
 mod email_sign_up_tests;
+mod email_skip;
+#[cfg(test)]
+mod email_skip_tests;
 #[cfg(test)]
 mod email_test_support;
 mod email_tokens;

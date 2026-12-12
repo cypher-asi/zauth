@@ -44,22 +44,34 @@ where
     P: PolicyEngine,
     S: Storage,
 {
-    /// Token for a password-reset email; `None` (and no email) for unknown
-    /// addresses and during the cooldown. Callers answer the same either way.
+    /// Email for a password-reset request; `None` (and no email) during the
+    /// cooldown or once the daily cap is reached. An address with a
+    /// password sign-in gets a reset link; any other address gets a
+    /// [`EmailTokenPurpose::NoPasswordNotice`] saying there is no password
+    /// to reset and how to sign in instead. Callers answer the same in
+    /// every case, so the answer never tells whether an account exists.
     pub async fn request_password_reset(&self, email: &str) -> Result<Option<IssuedEmailToken>> {
         let email = normalize_email(email);
         let credential: Option<EmailCredential> =
             self.storage.get(CF_AUTH_CREDENTIALS, &email).await?;
-        let Some(credential) = credential else {
-            return Ok(None);
+        let request = match credential {
+            Some(credential) => TokenRequest {
+                purpose: EmailTokenPurpose::ResetPassword,
+                email: &email,
+                identity_id: credential.identity_id,
+                pending_opaque_record: None,
+            },
+            None => {
+                info!("Reset for an address without a password; sending a notice instead");
+                TokenRequest {
+                    purpose: EmailTokenPurpose::NoPasswordNotice,
+                    email: &email,
+                    identity_id: Uuid::nil(),
+                    pending_opaque_record: None,
+                }
+            }
         };
-        self.issue_email_token(TokenRequest {
-            purpose: EmailTokenPurpose::ResetPassword,
-            email: &email,
-            identity_id: credential.identity_id,
-            pending_opaque_record: None,
-        })
-        .await
+        self.issue_email_token(request).await
     }
 
     /// Password reset step 1: OPAQUE registration start for the token's

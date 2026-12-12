@@ -213,6 +213,23 @@ fn account_exists_notice_points_to_sign_in_and_carries_no_token() {
     }
 }
 
+#[test]
+fn no_password_notice_points_to_sign_in_and_sign_up_and_carries_no_token() {
+    let notice = templates::compose(
+        &issued(EmailTokenPurpose::NoPasswordNotice),
+        "https://app.test",
+    );
+    assert_eq!(notice.to, "user@example.com");
+    assert_eq!(notice.subject, "About your zID password reset request");
+    for body in [&notice.text, &notice.html] {
+        assert!(body.contains("no password to reset"));
+        assert!(body.contains("https://app.test/signin"));
+        assert!(body.contains("https://app.test/signup"));
+        assert!(!body.contains("ab12"));
+        assert!(!body.contains("reset-password"));
+    }
+}
+
 #[tokio::test]
 async fn mailer_has_delivered_when_send_token_returns() {
     let captured = CapturedEmails::default();

@@ -103,7 +103,13 @@ async fn password_reset_is_enumeration_safe_single_use_and_signs_out() -> TestRe
     let resets: Vec<_> = captured.wait_for("forgot@example.com", 2, WAIT).await;
     let token = link_token(&resets[1].text)?;
     assert!(resets[1].text.contains("/reset-password?token="));
-    assert!(captured.all().iter().all(|m| m.to != "nobody@example.com"));
+    // The address without a password learns how to sign in, with no link
+    // that could change anything.
+    let notices = captured.wait_for("nobody@example.com", 1, WAIT).await;
+    let notice = notices.first().ok_or("no notice for nobody@example.com")?;
+    assert!(notice.text.contains("no password to reset"), "{}", notice.text);
+    assert!(notice.text.contains("/signin") && notice.text.contains("/signup"));
+    assert!(!notice.text.contains("token="), "{}", notice.text);
 
     let (code, _) = reset_password(&api, &token, "brand new password 2").await;
     assert_eq!(code, StatusCode::OK);
@@ -210,11 +216,12 @@ async fn reset_email_is_sent_before_the_equal_reply() -> TestResult {
             .await;
         replies.push((reply, started.elapsed()));
         // Checked without waiting: the email went out before the reply.
+        // The unknown address gets a no-password notice, so both send.
         let sent = captured.all().iter().filter(|m| m.to == address).count();
         let expected = if address == "known@example.com" {
             sign_up_mails + 1
         } else {
-            0
+            1
         };
         assert_eq!(sent, expected, "{address}");
     }

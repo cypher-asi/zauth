@@ -198,11 +198,17 @@ async fn expired_tokens_are_rejected_and_cleaned_up() {
 #[tokio::test(flavor = "multi_thread")]
 async fn password_reset_replaces_the_password_and_verifies_the_address() {
     let (service, _) = memory_service();
-    assert!(service
+    let notice = service
         .request_password_reset("nobody@example.com")
         .await
         .unwrap()
-        .is_none());
+        .expect("an address without a password gets a notice");
+    assert_eq!(notice.purpose, EmailTokenPurpose::NoPasswordNotice);
+    let notice_reset = service.password_reset_init(&notice.token, b"x").await;
+    assert!(
+        matches!(notice_reset, Err(AuthMethodsError::InvalidEmailToken)),
+        "a notice never redeems as a reset link"
+    );
     let id = sign_up(&service, "forgot@example.com", "forgotten pw 1")
         .await
         .unwrap();
