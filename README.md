@@ -603,7 +603,7 @@ The server starts on `http://127.0.0.1:9999` by default.
 | `DATABASE_ALLOW_PLAINTEXT_HOST` | No | - | Local proofs only: one single-label Postgres host (e.g. a container name) exempt from the forced `verify-full`, keeping the URL's `sslmode`. Refused when `VERCEL` is set; never set it for a hosted database |
 | `PORT` | No | - | Port to listen on all interfaces when `BIND_ADDRESS` is unset (hosting platforms) |
 | `RUN_MODE` | No | `prod` | Run mode (`dev` or `prod`) |
-| `JWT_ISSUER` | No | `https://zid.zero.tech` | JWT issuer claim |
+| `JWT_ISSUER` | No | `https://zid.zero.tech` | JWT issuer claim. In production, set `JWT_ISSUER=https://zauth.zero.tech` (no trailing slash). Redeploy production for changes to take effect. |
 | `JWT_AUDIENCE` | No | `zero-vault` | JWT audience claim |
 | `ACCESS_TOKEN_EXPIRY_SECONDS` | No | `900` (15 min) | Access token lifetime |
 | `REFRESH_TOKEN_EXPIRY_SECONDS` | No | `2592000` (30 days) | Refresh token lifetime |
