@@ -131,17 +131,11 @@ This does the following:
 The identity's Neural Key only authorizes the creation and is then dropped.
 The credential is the only secret, and only aura-gateway should hold it.
 
-Then, in order:
+For production, follow [service-token-setup.md](service-token-setup.md):
+`scripts/setup-aura-gateway-token.sh` runs this command, waits for the
+`SERVICE_CLIENTS` redeploy, and checks the token against zauth and zpay.
 
-1. **zauth:** add the printed entry to `SERVICE_CLIENTS`, keeping any other
-   entries, and redeploy.
-2. **aura-gateway:** set `ZAUTH_URL=https://zauth.zero.tech` and the three
-   settings from the file (`ZAUTH_MACHINE_KEY` as a secret), then delete the
-   file.
-3. **zpay:** set `AURA_GATEWAY.identity_id` in zpay's settings to the
-   `identity_id`.
-
-To check a deployment, with the three settings in the environment or the
+To check a token by hand, with the three settings in the environment or the
 file passed with `--credential-file`, run the following. It prints the access
 token, its session and expiry, and never the refresh token:
 
@@ -150,8 +144,9 @@ cargo run -p zid-client -- --server https://zauth.zero.tech \
   service-token --audience zpay
 ```
 
-Until step 1 the identity is an ordinary one. Any session it opens in that
-window is never active once it is registered.
+Until it is registered in `SERVICE_CLIENTS`, the identity is an ordinary
+one. Any session it opens in that window is never active once it is
+registered.
 
 ## Using the credential (aura-gateway)
 
