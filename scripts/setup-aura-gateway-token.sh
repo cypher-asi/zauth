@@ -128,7 +128,7 @@ check_token() {
     session="$(http_status "$ZPAY_URL/operator/api/session")"
     case "$session" in
     403) ZPAY_TOKEN_OK=yes && echo "zpay accepts the token (issuer and audience match)." ;;
-    401) ZPAY_TOKEN_OK=no && echo "zpay refuses the token: it still expects audience z-billing, or another issuer." ;;
+    401) ZPAY_TOKEN_OK=no && echo "zpay refuses the token: it does not accept audience $AUDIENCE yet, or expects another issuer." ;;
     *) ZPAY_TOKEN_OK=no && echo "zpay answered $session to the token check; try again later." ;;
     esac
 
@@ -146,7 +146,7 @@ check_token() {
 print_remaining() {
     echo
     if [ "$ZPAY_TOKEN_OK" = no ] || [ "$ZPAY_ALLOWED" = no ]; then
-        echo "Left for a #zpay agent (one PR in crates/z-billing-service/src/settings.rs):"
+        echo "Left for a #zpay agent (one PR in zpay's settings):"
         [ "$ZPAY_TOKEN_OK" = yes ] || echo "  - PRODUCTION.auth_audience = \"$AUDIENCE\""
         [ "$ISSUER" = "$ZPAY_ISSUER" ] || echo "  - PRODUCTION.auth_issuer = Some(\"$ISSUER\")"
         [ "$ZPAY_ALLOWED" = yes ] || echo "  - AURA_GATEWAY.identity_id = $(identity_id)"

@@ -10,8 +10,8 @@ aura-gateway sends today.
   `SERVICE_CLIENTS` is set. zpay already refuses aura-gateway's old API key
   (401 today). Waiting changes nothing; it only keeps aura-gateway off zpay.
 - **zpay's `AUTH_AUDIENCE=zpay` is not urgent on its own.** No zauth token
-  reaches zpay today. zauth now issues zpay tokens with the audience `zpay`,
-  but zpay still expects `z-billing`. So the change has to land before the
+  reaches zpay today. zauth issues zpay tokens with the audience `zpay`, and
+  zpay does not accept that audience yet. So the change has to land before the
   token can work, and before zpay turns on "Continue with zero sign in" for
   its operator console. It is a one-line code change in zpay, not a setting
   you change. It goes in the same zpay PR as aura-gateway's ID (below).
@@ -41,14 +41,14 @@ aura-gateway sends today.
 
 ## Agent work in between (not yours)
 
-- **zpay** (a #zpay agent, `crates/z-billing-service/src/settings.rs`): one
-  PR that sets `auth_audience` to `zpay` and `AURA_GATEWAY.identity_id` to
+- **zpay** (a #zpay agent, in zpay's settings): one PR that sets
+  `auth_audience` to `zpay` and `AURA_GATEWAY.identity_id` to
   the ID the script printed. If the script asks for it, the same PR also sets
   `auth_issuer`. Once zpay deploys, re-run the script. It should end with
   "zauth and zpay are ready".
 - **aura-gateway**: merge its zauth billing client (zpay repo branch
-  `aura/aura-gateway-zauth-handoff-eng201`, commit `4e06b13`) and point
-  `Z_BILLING_URL` at `https://zpay.zero.tech`. Ship this last: until zpay
+  `aura/aura-gateway-zauth-handoff-eng201`, commit `4e06b13`) and point its
+  billing URL at `https://zpay.zero.tech`. Ship this last: until zpay
   accepts the token, aura-gateway would refuse paid requests with
   `503 BILLING_UNAVAILABLE`.
 
