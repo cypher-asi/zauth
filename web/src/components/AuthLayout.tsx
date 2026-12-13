@@ -28,12 +28,11 @@ export function AuthLayout({ children }: { children: ReactNode }) {
   )
 }
 
-/** Decorative art: a line grid, an accent glow and the mark, drawn in CSS and SVG (the CSP allows no inline styles). */
+/** Decorative art: a line grid and the mark, drawn in CSS and SVG (the CSP allows no inline styles). */
 function AuthArt() {
   return (
     <div className="auth-art" aria-hidden="true">
       <div className="auth-art-grid" />
-      <div className="auth-art-glow" />
       <LogoMark className="auth-art-mark" />
       <p className="auth-art-caption">
         <span>zid</span>

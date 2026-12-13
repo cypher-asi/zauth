@@ -1,16 +1,15 @@
 /*
- * The signed-out shell (AuthLayout), after machina-2's login screen: one
- * bordered card centred on the page background, the form column on the
- * left and a decorative panel on the right that hides below 768px.
- * Reads ZUI colour tokens only.
+ * The signed-out shell (AuthLayout): one panel centred on the page, set
+ * apart only by its gray border like the Aura app's panels (no shadow), the
+ * form column on the left and a decorative panel on the right that hides
+ * below 768px. Reads the colour tokens of styles.css only.
  */
 
 .auth { min-height: 100vh; display: grid; place-items: center; padding: var(--space-4); background: var(--color-bg); }
 
 .auth-card {
   display: flex; width: 100%; max-width: 480px;
-  background: var(--color-bg); border: 1px solid var(--color-border);
-  box-shadow: 0 24px 48px -12px var(--color-backdrop-medium);
+  background: var(--color-bg); border: 1px solid var(--color-panel-border);
   animation: fade-in 120ms ease-out;
 }
 
@@ -28,10 +27,10 @@
 .auth-foot {
   display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); flex-wrap: wrap;
   margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--color-border);
-  color: var(--color-text-muted); font-size: var(--text-2xs); line-height: 1rem;
+  color: var(--color-text-muted); font-family: var(--font-mono); font-size: var(--text-2xs); line-height: 1rem;
 }
 
-/* Decorative panel */
+/* Decorative panel: a line grid fading out around the mark. Flat, no glow. */
 .auth-art { position: relative; display: none; flex: 1; overflow: hidden; border-left: 1px solid var(--color-border); background: var(--color-bg); }
 .auth-art-grid {
   position: absolute; inset: 0;
@@ -41,11 +40,6 @@
   background-size: 40px 40px; background-position: -1px -1px;
   mask-image: radial-gradient(ellipse at 50% 50%, #000 20%, transparent 75%);
 }
-.auth-art-glow {
-  position: absolute; left: 50%; top: 50%; width: 520px; height: 520px; transform: translate(-50%, -50%);
-  background: radial-gradient(circle, var(--color-accent-muted) 0%, transparent 60%);
-  animation: auth-breathe 6s ease-in-out infinite;
-}
 .auth-art-mark {
   position: absolute; left: 50%; top: 50%; width: 168px; height: 168px; transform: translate(-50%, -50%);
   color: var(--color-text-primary);
@@ -53,10 +47,8 @@
 .auth-art-caption {
   position: absolute; left: var(--space-6); right: var(--space-6); bottom: var(--space-5);
   display: flex; justify-content: space-between; gap: var(--space-4);
-  font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-text-muted);
+  font-family: var(--font-mono); font-size: var(--text-2xs); text-transform: uppercase; letter-spacing: var(--tracking-caps); color: var(--color-text-muted);
 }
-
-@keyframes auth-breathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 
 @media (min-width: 768px) {
   .auth { padding: var(--space-8) var(--space-4); }
@@ -67,6 +59,6 @@
 
 @media (max-width: 480px) {
   .auth { padding: 0; place-items: stretch; }
-  .auth-card { border: none; box-shadow: none; min-height: 100vh; }
+  .auth-card { border: none; min-height: 100vh; }
   .auth-pane { padding: var(--space-6) var(--space-5); }
 }
