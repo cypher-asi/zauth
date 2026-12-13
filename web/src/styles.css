@@ -1,14 +1,14 @@
 /*
- * zid app styles. The look follows machina-2 on top of the ZUI design
- * system (@cypher-asi/zui/styles and its components): ZUI gives the palette
- * and components, this file sets machina's type scale and control sizes,
+ * zid app styles. The look follows the Aura desktop app on top of the ZUI
+ * design system (@cypher-asi/zui/styles and its components): ZUI gives the
+ * components, this file sets the palette, the type scale and control sizes,
  * lays pages out and draws the few app patterns ZUI has no component for.
- * It reads ZUI's colour tokens (--color-*); the signed-in shell (.app) sets
- * them to the panel theme below. Auth screens (sign in, sign up, recovery…)
- * are styled in auth.css, the account page's layout in account.css.
+ * Every page, signed in or not, reads the same colour tokens (--color-*).
+ * Auth screens (sign in, sign up, recovery…) are laid out in auth.css, the
+ * account page in account.css.
  */
 
-/* machina-2's type scale: 13px controls, 12px labels, 11px footnotes. ZUI sets every step to 12px. */
+/* Type scale: 13px controls, 12px labels, 11px footnotes. ZUI sets every step to 12px. */
 :root {
   --text-2xs: 11px;
   --text-xs: 12px;
@@ -19,29 +19,26 @@
   --control-height-sm: 28px;
   --control-height-md: 32px;
   --focus-outline: 1px solid color-mix(in srgb, var(--color-focus-ring) 70%, transparent);
-  --tracking-brand: -0.02em;
-  /* Outside the signed-in shell, ZUI's monospace token (code, IDs, phrases) falls back to the main font. */
-  --font-mono: var(--font-sans);
+  /* Spaced capitals of tab labels, section headers and the status bars, set in the monospace face. */
+  --tracking-caps: 0.06em;
   /* The top bar's height: the shell keeps focused content clear of it. */
   --header-height: 40px;
 }
 
 /*
- * Room for a scrollbar on every page, so a page that scrolls doesn't shift
- * the top bar's items against one that doesn't; scroll padding keeps focused
- * fields clear of the sticky top and bottom bars.
+ * The palette, sampled from the Aura app: panels share one flat near-black
+ * page colour and are told apart by thin gray borders (#383838 inside a
+ * panel, #5a5a5a around it); off-white text, mid-gray labels and one cyan
+ * accent (ZUI's) for active tabs and status dots. Muted text is a step
+ * lighter than Aura's #808080, and errors lighter than ZUI's red, so both
+ * meet WCAG AA (4.5:1) on the page and on raised fills.
+ * Body text is Inter; tab labels, headers, codes and status bars are
+ * JetBrains Mono (ZUI's own monospace). Both are bundled (main.tsx): the CSP
+ * loads fonts only from 'self'. The :root[data-theme] selector outranks
+ * ZUI's theme blocks, whatever theme its provider sets.
  */
-html { scrollbar-gutter: stable; scroll-padding: calc(var(--header-height) + var(--space-4)) 0 56px; }
-
-/*
- * Panel theme of the signed-in shell, sampled from the reference design:
- * panels share the near-black page colour and are told apart by thin gray
- * borders; light-gray text, muted gray labels, the cyan accent (ZUI's) for
- * active tabs and status dots. IDs and metadata are set in the system
- * monospace face: the CSP loads fonts only from 'self', and system fonts
- * need no download.
- */
-.app {
+:root, :root[data-theme] {
+  color-scheme: dark;
   --color-bg: #191919;
   --color-surface: #191919;
   --color-elevated: #242424;
@@ -51,10 +48,30 @@ html { scrollbar-gutter: stable; scroll-padding: calc(var(--header-height) + var
   --color-panel-border: #5a5a5a;
   --color-text-primary: #f2f2f2;
   --color-text-secondary: #b3b3b3;
-  --color-text-muted: #808080;
-  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
-  background: var(--color-bg); color: var(--color-text-primary);
+  --color-text-muted: #8c8c8c;
+  --color-error: #ff4d5e;
+  --color-danger: #ff4d5e;
+  --color-danger-hover: #ff6b79;
+  --color-accent: #01f4cb;
+  --color-accent-hover: #00d4ad;
+  --color-accent-muted: rgba(1, 244, 203, 0.15);
+  --color-accent-contrast: #0a0a0a;
+  --color-focus-ring: #f2f2f2;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
+
+/*
+ * Room for a scrollbar on every page, so a page that scrolls doesn't shift
+ * the top bar's items against one that doesn't; scroll padding keeps focused
+ * fields clear of the sticky top and bottom bars.
+ */
+html { scrollbar-gutter: stable; scroll-padding: calc(var(--header-height) + var(--space-4)) 0 56px; }
+
+.app { background: var(--color-bg); color: var(--color-text-primary); }
+
+/* Codes and IDs: the monospace face in a dimmer tone. */
+:is(code, kbd, samp) { font-family: var(--font-mono); font-size: 0.92em; color: var(--color-text-muted); }
 
 /* ZUI's reset pins #root to the viewport height; pages here scroll. */
 #root { height: auto; min-height: 100vh; }
@@ -70,7 +87,7 @@ a {
 }
 a:hover { color: var(--color-text-primary); text-decoration-color: currentColor; }
 
-/* Headings: small and quiet, like machina's pane headers. These outrank ZUI's Heading sizes. */
+/* Headings: small and quiet, like Aura's pane headers. These outrank ZUI's Heading sizes. */
 :is(.app, .auth) h1 { font-size: var(--text-xl); font-weight: var(--font-semibold); letter-spacing: -0.01em; line-height: 1.3; }
 :is(.app, .auth) :is(h2, h3) { font-size: var(--text-base); font-weight: var(--font-medium); line-height: 1.4; }
 
@@ -88,21 +105,21 @@ a:hover { color: var(--color-text-primary); text-decoration-color: currentColor;
 .brand { color: var(--color-text-primary); text-decoration: none; }
 .wordmark { display: inline-flex; align-items: center; gap: 10px; }
 .wordmark-mark { width: 22px; height: 22px; flex-shrink: 0; color: var(--color-text-primary); }
-.wordmark-name { font-size: var(--text-base); font-weight: var(--font-semibold); letter-spacing: var(--tracking-brand); text-transform: uppercase; }
+.wordmark-name { font-family: var(--font-mono); font-size: var(--text-base); font-weight: var(--font-semibold); letter-spacing: var(--tracking-caps); text-transform: uppercase; }
 .nav { display: flex; align-items: center; gap: var(--space-1); }
 .nav-link {
   display: inline-flex; align-items: center; height: 28px; padding: 0 var(--space-2-5, 10px); white-space: nowrap;
-  color: var(--color-text-secondary); font-size: var(--text-xs); font-weight: var(--font-medium); letter-spacing: 0.06em;
+  color: var(--color-text-secondary); font-family: var(--font-mono); font-size: var(--text-xs); font-weight: var(--font-medium); letter-spacing: var(--tracking-caps);
   text-decoration: none; transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 .nav-link:hover { color: var(--color-text-primary); background: var(--color-overlay-subtle); }
 .nav-link.active { color: var(--color-text-primary); background: var(--color-selected, var(--color-elevated)); }
-.nav .btn.btn { margin-left: var(--space-2); letter-spacing: 0.06em; white-space: nowrap; }
+.nav .btn.btn { margin-left: var(--space-2); font-family: var(--font-mono); letter-spacing: var(--tracking-caps); white-space: nowrap; }
 .main { flex: 1; width: 100%; max-width: 1680px; margin: 0 auto; padding: var(--space-5) var(--space-6); animation: fade-in 120ms ease-out; }
 .main.narrow { max-width: 480px; padding: var(--space-8) var(--space-4); }
 .footer {
   position: sticky; bottom: 0; z-index: 10; background: var(--color-bg);
-  border-top: 1px solid var(--color-border); color: var(--color-text-muted); font-size: var(--text-2xs);
+  border-top: 1px solid var(--color-border); color: var(--color-text-muted); font-family: var(--font-mono); font-size: var(--text-2xs);
 }
 .footer-inner { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-4); }
 :is(.footer, .auth-foot) a { color: var(--color-text-muted); font-weight: var(--font-normal); text-decoration: none; }
@@ -123,7 +140,7 @@ a:hover { color: var(--color-text-primary); text-decoration-color: currentColor;
 .spread { justify-content: space-between; }
 .spaced-top { margin-top: var(--space-3); }
 .divided { border-top: 1px solid var(--color-border); margin: var(--space-6) 0 var(--space-4); padding-top: var(--space-4); }
-.divided > h2:first-child { margin-bottom: var(--space-3); color: var(--color-text-muted); font-size: var(--text-2xs); font-weight: var(--font-medium); text-transform: uppercase; letter-spacing: 0.06em; }
+.divided > h2:first-child { margin-bottom: var(--space-3); color: var(--color-text-muted); font-family: var(--font-mono); font-size: var(--text-2xs); font-weight: var(--font-medium); text-transform: uppercase; letter-spacing: var(--tracking-caps); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /*
@@ -161,14 +178,19 @@ a:hover { color: var(--color-text-primary); text-decoration-color: currentColor;
 .field { display: flex; flex-direction: column; gap: var(--space-1-5); margin-bottom: var(--space-4); }
 .field label { font-size: var(--text-xs); font-weight: var(--font-medium); color: var(--color-text-secondary); }
 .field :is(input, select) { min-height: var(--control-height-md); padding-top: 5px; padding-bottom: 5px; line-height: 1.25; min-width: 0; }
+/* Text fields: flat on the page colour, with the same gray border as a panel. */
+.field :is(input, select, textarea) { background-color: transparent; border-color: var(--color-border-light); }
+.field :is(input, select, textarea):hover { background-color: transparent; border-color: color-mix(in srgb, var(--color-text-primary) 45%, var(--color-border-light)); }
+.field :is(input, select, textarea):focus { background-color: transparent; border-color: var(--color-text-secondary); box-shadow: none; }
+.field input::placeholder, .field textarea::placeholder { color: var(--color-text-muted); }
 .field .hint { color: var(--color-text-muted); font-size: var(--text-2xs); line-height: 1.45; }
 .field .field-error { color: var(--color-error); font-size: var(--text-xs); }
-.field [aria-invalid='true'] { border-color: color-mix(in srgb, var(--color-error) 60%, transparent); }
+.field :is(input, select, textarea)[aria-invalid='true'] { border-color: color-mix(in srgb, var(--color-error) 60%, transparent); }
 .check { display: flex; gap: var(--space-2); align-items: flex-start; margin-bottom: var(--space-4); cursor: pointer; font-size: var(--text-xs); color: var(--color-text-secondary); }
 .check:hover { color: var(--color-text-primary); }
 .check input { margin-top: 2px; accent-color: var(--color-accent); }
 
-/* Buttons: a ZUI Button sized like machina's: 32px, no minimum width, neutral primary. */
+/* Buttons: a ZUI Button sized like Aura's: 32px, no minimum width, neutral primary. */
 .btn.btn { min-width: 0; min-height: 0; height: var(--control-height-md); padding: 0 var(--space-3); font-size: var(--text-base); gap: var(--space-2); }
 .btn.btn-sm { height: var(--control-height-sm); padding: 0 10px; font-size: var(--text-xs); }
 .btn.btn:focus-visible { box-shadow: none; outline: var(--focus-outline); outline-offset: 1px; }
@@ -190,7 +212,7 @@ a:hover { color: var(--color-text-primary); text-decoration-color: currentColor;
 .button-link:focus-visible > * { outline: var(--focus-outline); outline-offset: 1px; }
 .oauth-buttons { display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 
-/* Alerts: machina's Notice: a tone border over a faint tone fill, with a status dot. */
+/* Alerts: a notice: a tone border over a faint tone fill, with a status dot. */
 .alert {
   --tone: var(--color-text-muted);
   position: relative; border: 1px solid color-mix(in srgb, var(--tone) 25%, transparent);
@@ -207,11 +229,12 @@ a:hover { color: var(--color-text-primary); text-decoration-color: currentColor;
 
 .loading { color: var(--color-text-muted); padding: var(--space-6) 0; min-height: 80px; display: flex; align-items: center; gap: var(--space-3); font-size: var(--text-xs); }
 
-/* Tabs: machina's underlined tab bar */
+/* Tabs: an underlined bar of spaced monospace capitals, the active tab's underline in the accent. */
 .tabs { display: flex; gap: var(--space-5); box-shadow: inset 0 -1px 0 var(--color-border); margin-bottom: var(--space-6); overflow-x: auto; }
 .tab {
   position: relative; display: flex; align-items: center; height: 36px; flex-shrink: 0; white-space: nowrap;
-  font-size: var(--text-xs); font-weight: var(--font-medium); color: var(--color-text-secondary); transition: color var(--transition-fast);
+  font-family: var(--font-mono); font-size: var(--text-xs); font-weight: var(--font-medium); letter-spacing: var(--tracking-caps); text-transform: uppercase;
+  color: var(--color-text-secondary); transition: color var(--transition-fast);
 }
 .tab:hover, .tab[aria-selected='true'] { color: var(--color-text-primary); }
 .tab::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--color-accent); transform: scaleX(0); transition: transform 200ms ease-out; }
@@ -219,9 +242,12 @@ a:hover { color: var(--color-text-primary); text-decoration-color: currentColor;
 .tab:focus-visible { outline-offset: -1px; }
 .tab-panel { animation: fade-up 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 
+/* Badges: a ZUI Label in spaced monospace capitals, like Aura's codes. */
+.badge.badge { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: var(--tracking-caps); border-radius: 2px; }
+
 /* Data */
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-6); margin: 0; }
-.facts dt { color: var(--color-text-muted); font-family: var(--font-mono); font-size: var(--text-2xs); letter-spacing: 0.06em; text-transform: uppercase; line-height: 20px; }
+.facts dt { color: var(--color-text-muted); font-family: var(--font-mono); font-size: var(--text-2xs); letter-spacing: var(--tracking-caps); text-transform: uppercase; line-height: 20px; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .item-list { margin: 0 0 var(--space-4); }
 .item-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--color-border); flex-wrap: wrap; }
@@ -239,16 +265,16 @@ a:hover { color: var(--color-text-primary); text-decoration-color: currentColor;
   color: var(--color-text-muted); font-size: var(--text-2xs);
 }
 .fingerprint {
-  font-size: var(--text-lg); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; color: var(--color-accent);
+  font-family: var(--font-mono); font-size: var(--text-lg); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; color: var(--color-accent);
   background: var(--color-elevated); border: 1px solid var(--color-border-light); padding: var(--space-1-5) var(--space-3); display: inline-block;
 }
 .token-box, pre.json {
-  font-size: var(--text-xs); font-variant-numeric: tabular-nums; background: var(--color-elevated); border: 1px solid var(--color-border-light);
+  font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; background: var(--color-elevated); border: 1px solid var(--color-border-light);
   padding: var(--space-3); overflow: auto; margin: 0 0 var(--space-3);
 }
 .token-box { overflow-wrap: anywhere; max-height: 160px; }
 /* The status page shows up to three JSON blocks; each scrolls inside its box so the page fits a window. */
-pre.json { max-height: max(180px, 30vh); font-family: inherit; }
+pre.json { max-height: max(180px, 30vh); }
 
 /*
  * Page grid: a logged-in page's PageColumns. One column on narrow screens,
