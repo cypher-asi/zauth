@@ -183,11 +183,9 @@ post-quantum credential.
     `zid-integrations` (webhooks), `zid-server` (Resend email) and
     `zid-prove`;
   - `sqlx` `tls-rustls-ring-webpki` for Postgres (workspace `Cargo.toml:61`).
-- `zid-client` uses `reqwest` 0.11 with default features, and `zid-bin`
-  uses the workspace `reqwest` with default features. Both use native-tls,
-  which is OpenSSL on Linux, so their key exchange depends on the system's
-  OpenSSL. The deployed server (`cargo build -p zid-server`) uses rustls
-  with ring only.
+- `zid-client`, `zid-bin` and the integration tests use the workspace
+  `reqwest` 0.12, also `rustls-tls` with ring. Nothing in the workspace
+  links native-tls or the system OpenSSL any more.
 - Inbound TLS ends at the Vercel edge, outside this repository.
 
 **Risk.** High, and harvest now. The ring provider offers only classical

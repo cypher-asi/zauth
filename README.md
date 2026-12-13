@@ -537,7 +537,6 @@ The system is composed of modular crates organized in three layers:
 ### Prerequisites
 
 - Rust 1.75.0 or later
-- OpenSSL development libraries
 - For the `rocksdb` feature only (desktop app, single-node self-hosting): clang/libclang and a C++ toolchain
 
 ### Building
