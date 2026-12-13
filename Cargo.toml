@@ -68,8 +68,10 @@ tower-http = { version = "0.5", features = ["trace", "cors", "request-id", "fs"]
 # JWT
 jsonwebtoken = "9.2"
 
-# HTTP client
-reqwest = { version = "0.12", features = ["json"] }
+# HTTP client. rustls with webpki roots instead of the default native-tls, so
+# nothing links the system OpenSSL (openssl-sys 0.9.111 refused OpenSSL 4.x).
+# charset, http2 and system-proxy keep the rest of reqwest's default features.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "charset", "http2", "system-proxy"] }
 
 # HMAC
 hmac = "0.12"
